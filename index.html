@@ -7,7 +7,8 @@
     <!--head-->
     <script>
       document.documentElement.classList.add('js');
-      try { for (var k of ['theme', 'motion']) { var v = localStorage.getItem(k); if (v) document.documentElement.dataset[k] = v; } } catch (e) {}
+      var theme; try { theme = localStorage.getItem('theme'); } catch (e) {}
+      document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     </script>
   </head>
   <body>
