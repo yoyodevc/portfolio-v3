@@ -2,11 +2,16 @@ import GithubSlugger from 'github-slugger';
 import { useMemo, type ComponentProps } from 'react';
 import Arrow from '../components/Arrow.tsx';
 import Art from '../components/Art.tsx';
+import Light from '../components/Light.tsx';
 import PillLink, { byKind, pillKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import Txt from '../components/Txt.tsx';
+import type { SceneName } from '../lib/scenes.ts';
 import { useActive } from '../lib/useActive.ts';
 import { bodies, work, type Work } from '../lib/work.ts';
+
+// The glass at the top of each case study.
+const glass: Record<string, SceneName> = { 'drrmo-eams': 'orbs', 'personal-password': 'ring', 'lot-selector': 'blocks' };
 
 function Contents({ headings }: { headings: string[] }) {
   const items = useMemo(() => {
@@ -39,6 +44,7 @@ export default function CaseStudy({ study }: { study: Work }) {
   return (
     <article className="case" data-project={study.id}>
       <header className="case-cover">
+        <Light scene={glass[study.id] ?? 'orbs'} className="band" />
         <div className="wrap">
           <div className="case-title">
             <a className="back" href="/#work"><Arrow size={16} /> <span>Back to selected work</span></a>
@@ -51,7 +57,7 @@ export default function CaseStudy({ study }: { study: Work }) {
             )}
           </div>
           <Art id={study.id} />
-          <dl className="form case-meta">
+          <dl className="facts-row case-meta">
             <div>
               <dt>Role</dt>
               <dd>{study.role}{study.roleNote && <small> <Txt text={study.roleNote} /></small>}</dd>

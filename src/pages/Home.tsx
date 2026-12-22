@@ -1,15 +1,16 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import Arrow from '../components/Arrow.tsx';
 import HowIWork from '../components/HowIWork.tsx';
 import { Clock } from '../components/Layout.tsx';
+import Light from '../components/Light.tsx';
 import PillLink, { byKind } from '../components/PillLink.tsx';
 import Plate from '../components/Plate.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import StackMatrix from '../components/StackMatrix.tsx';
-import Tabs from '../components/Tabs.tsx';
 import Txt from '../components/Txt.tsx';
 import { education, experience, now, smaller, teaching } from '../lib/content.ts';
 import { srcSet, webp } from '../lib/figures.ts';
+import { sceneOf, type SceneName } from '../lib/scenes.ts';
 import { isTodo, site } from '../lib/site.ts';
 import { stackGroups } from '../lib/stack.ts';
 import { work, type Work } from '../lib/work.ts';
@@ -64,7 +65,7 @@ function Info({ w }: { w: Work }) {
 }
 function Meta({ w }: { w: Work }) {
   return (
-    <dl className="form job-meta">
+    <dl className="facts-row job-meta">
       <div><dt>Role</dt><dd>{w.role}</dd></div>
       <div><dt>Year</dt><dd><Txt text={w.year} /></dd></div>
       <div className="wide"><dt>Stack</dt><dd>{w.stack.join(', ')}</dd></div>
@@ -72,36 +73,54 @@ function Meta({ w }: { w: Work }) {
   );
 }
 
-// Each selected project gets the layout its screenshots ask for. A project without one here
+// A screenshot standing in its own light. The light is traced around the screenshot's real
+// outline, so both are placed from the same numbers in scenes.json.
+function Stage({ scene, children }: { scene: SceneName; children: ReactNode }) {
+  const vars: Record<string, string> = {};
+  for (const view of ['wide', 'tall'] as const) {
+    const { size: [W, H], frame = [0, 0, W, H], phone } = sceneOf(scene, view), [x, y, w, h] = frame, v = view[0], pc = (n: number) => `${(n * 100).toFixed(3)}%`;
+    Object.assign(vars, { [`--s${v}x`]: pc(x / W), [`--s${v}y`]: pc(y / W), [`--s${v}w`]: pc(w / W), [`--s${v}b`]: pc((H - y - h) / w), [`--s${v}l`]: `${((x / W) * 100).toFixed(3)}vw` });
+    if (phone) Object.assign(vars, { '--px': pc(phone[0] / W), '--py': pc(phone[1] / W), '--pw': pc(phone[2] / W) });
+  }
+  return <div className="stage" style={vars as CSSProperties}><Light scene={scene} lazy />{children}</div>;
+}
+
+// Each selected project gets the picture its screenshots ask for. A project without one here
 // falls back to its first screenshot and caption.
 function JobFigure({ w }: { w: Work }) {
   if (w.id === 'drrmo-eams') return (
-    <div className="job-figure duo">
-      <Plate src="/images/drrmo-eams/accomplishments.jpg" href={`/work/${w.id}`} cropSm={[276, 236, 1145, 583]} sizes="(min-width: 60rem) 62rem, 160vw"
+    <Stage scene="eams">
+      <Plate src="/images/drrmo-eams/accomplishments.jpg" href={`/work/${w.id}`} cropSm={[276, 236, 1145, 583]} sizes="(min-width: 48rem) 75vw, 115vw"
         caption="Accomplishments for the office: duty hours, events held, people on duty and reports filed for the month, with hours by week and by duty." />
-      <img className="duo-phone" src={webp('/images/drrmo-eams/mobile-reports.png', 480)} srcSet={srcSet('/images/drrmo-eams/mobile-reports.png')} sizes="20rem" width={1044} height={1948} loading="lazy" decoding="async"
+      <img className="stage-phone" src={webp('/images/drrmo-eams/mobile-reports.png', 480)} srcSet={srcSet('/images/drrmo-eams/mobile-reports.png')} sizes="19vw" width={1044} height={1948} loading="lazy" decoding="async"
         alt="DRRMO EAMS on a phone, Reports screen with an emergency section and a site reports section" />
-    </div>
+    </Stage>
   );
   if (w.id === 'personal-password' && w.screenshot.src) return (
-    <Plate className="job-figure cutout" src={w.screenshot.src} caption={w.screenshot.caption} href={`/work/${w.id}`} crop={[12, 8, 1740, 565]} cropSm={[12, 6, 560, 567]} sizes="(min-width: 48rem) 80rem, 300vw" />
+    <Stage scene="password">
+      <Plate className="cutout" src={w.screenshot.src} caption={w.screenshot.caption} href={`/work/${w.id}`} crop={[12, 8, 1740, 565]} cropSm={[12, 6, 560, 567]} sizes="(min-width: 48rem) 84vw, 280vw" />
+    </Stage>
   );
   if (w.id === 'lot-selector' && w.screenshot.src) return (
-    <Plate className="job-figure" src={w.screenshot.src} caption={w.screenshot.caption} href={`/work/${w.id}`} crop={[0, 56, 1920, 880]} cropSm={[640, 240, 900, 700]}
-      night={{ src: '/images/lot-selector/night-v2.jpg', label: 'Golden hour to Night' }} sizes="(min-width: 48rem) 94vw, 210vw" />
+    <Stage scene="lots">
+      <Plate src={w.screenshot.src} caption={w.screenshot.caption} href={`/work/${w.id}`} crop={[0, 56, 1920, 880]} cropSm={[640, 240, 900, 700]}
+        night={{ src: '/images/lot-selector/night-v2.jpg', label: 'Golden hour to Night' }} sizes="(min-width: 48rem) 86vw, 195vw" />
+    </Stage>
   );
-  return <div className="job-figure"><Screenshot {...w.screenshot} /></div>;
+  return <Screenshot {...w.screenshot} />;
 }
 
 export default function Home() {
   return (
     <>
-      <section className="cover" aria-labelledby="name">
-        <div className="cover-in">
-          <h1 id="name"><span>{first}</span> <span>N. {rest}</span></h1>
-          <div className="cover-copy">
-            <p className="role">{role}</p>
-            <p className="hero-line">I build the software a state university's offices need.</p>
+      <section className="hero" aria-labelledby="name">
+        {/* The surname is the glass below, so it is spoken but not set twice. */}
+        <h1 id="name">{first} N.<span className="visually-hidden"> {rest}</span></h1>
+        <p className="role">{role}</p>
+        <Light scene="name" />
+        <div className="hero-copy">
+          <p className="hero-line">I build the software a state university's offices need.</p>
+          <div className="hero-act">
             <p className="open">Looking for full-time remote developer roles</p>
             <p className="btns">
               <a className="btn primary" href="#work"><span>See the work</span> <Arrow /></a>
@@ -109,20 +128,14 @@ export default function Home() {
                 ? <span className="btn">Email me <Txt text={site.email} /></span>
                 : <a className="btn" href={`mailto:${site.email}`}><span>Email me</span></a>}
             </p>
-            <a className="now-line" href="/now">
-              {nowParts
-                ? <><b>{nowParts.label}</b> <span>{nowParts.text}</span> {nowParts.updated && <small>{nowParts.updated}</small>}</>
-                : <span>{now}</span>}
-            </a>
           </div>
-          {work[0].screenshot.src && (
-            <Plate className="cover-plate" src={work[0].screenshot.src} caption={work[0].screenshot.caption} href={`/work/${work[0].id}`} eager trace
-              crop={[0, 0, 1096, 785]} cropSm={[224, 300, 720, 490]} sizes="(min-width: 60rem) 70rem, (min-width: 48rem) 125vw, 130vw" />
-          )}
+          <a className="now-line" href="/now">
+            {nowParts
+              ? <><b>{nowParts.label}</b> <span>{nowParts.text}</span> {nowParts.updated && <small>{nowParts.updated}</small>}</>
+              : <span>{now}</span>}
+          </a>
         </div>
       </section>
-
-      <Tabs sections={sections} />
 
       <div className="leaves">
         <Section id="work" aside={<>{pad(work.length)} projects</>}>
@@ -192,7 +205,7 @@ export default function Home() {
         </div>
       </div>
 
-      <Section id="teaching" className="board">
+      <Section id="teaching" className="taught">
         <ul className="subjects" aria-label="Subjects">{subjects.map((s) => <li key={s}>{s}</li>)}</ul>
         <p>{teaching}</p>
       </Section>
@@ -200,7 +213,7 @@ export default function Home() {
       <Section id="contact" className="contact">
         <p className="looking">Looking for full&#8209;time remote developer roles</p>
         {!isTodo(site.email) && <a className="mail" href={`mailto:${site.email}`}>{site.email}</a>}
-        <dl className="form">
+        <dl className="facts-row">
           <div><dt>Email</dt><dd>{isTodo(site.email) ? <Txt text={site.email} /> : <a href={`mailto:${site.email}`}>{site.email}</a>}</dd></div>
           <div><dt>GitHub</dt><dd><a href={site.github}>github.com/yoyodevc</a></dd></div>
           <div><dt>LinkedIn</dt><dd>{isTodo(site.linkedin) ? <Txt text={site.linkedin} /> : <a href={site.linkedin}>{site.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}</dd></div>

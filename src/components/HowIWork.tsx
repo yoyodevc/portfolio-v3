@@ -1,4 +1,4 @@
-// "How I work", keyed like the plates: the four facts point back at the words they come from.
+// "How I work", wired like the screenshots: the four facts point back at the words they come from.
 import { useState } from 'react';
 import { howFacts, howIWork } from '../lib/content.ts';
 import { keyed } from '../lib/figures.ts';
@@ -12,11 +12,11 @@ export default function HowIWork() {
   return (
     <div className="how-grid">
       <p className="statement">
-        {parts.map((p, i) => p.key === undefined ? p.text : <span key={i} className="said" data-on={on === p.key || undefined} {...hover(p.key)}>{p.text}<i aria-hidden="true">{p.key + 1}</i></span>)}
+        {parts.map((p, i) => p.key === undefined ? p.text : <span key={i} className="said" data-on={on === p.key || undefined} {...hover(p.key)}>{p.text}</span>)}
       </p>
       <ul className="facts">
         {facts.map((f, i) => (
-          <li key={f.text} data-on={on === i || undefined} {...hover(i)}><i aria-hidden="true">{i + 1}</i><strong>{f.big}</strong><span>{f.text}</span></li>
+          <li key={f.text} data-on={on === i || undefined} {...hover(i)}><strong>{f.big}</strong><span>{f.text}</span></li>
         ))}
       </ul>
     </div>

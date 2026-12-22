@@ -1,3 +1,4 @@
+import Light from '../components/Light.tsx';
 import Txt from '../components/Txt.tsx';
 
 // ---- Edit this list. Newest first. Keep each line short. ----
@@ -13,6 +14,7 @@ export default function Now() {
   return (
     <div className="now">
       <header>
+        <Light scene="now" className="band" />
         <div className="wrap">
           <h1>What I'm working on</h1>
           <p>Updated <Txt text={updated} /></p>

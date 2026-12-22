@@ -1,8 +1,7 @@
-/* The vault demo is a worked form: fields at the top, then each step fills in as it runs. */
-.vd { --surface: var(--sheet); --p: var(--dot); --on-p: #fff; position: relative; border: 2px solid var(--rule); border-radius: 6px; padding: clamp(1.25rem, 3vw, 2rem); margin: 1rem 0 2rem; background: var(--surface); font-size: 1rem; line-height: 1.55; color: var(--ink); }
-[data-theme='dark'] .vd { --on-p: #0d1722; }
-.vd-label { font: 650 1.4rem/1.2 var(--serif); letter-spacing: -0.015em; margin: 0 0 0.9rem; }
-.vd-local { font-size: 0.95rem; padding: 0.8rem 1rem; background: var(--panel); border-radius: 4px; }
+/* The vault demo: fields at the top, then each step fills in as it runs. */
+.vd { --surface: var(--panel); --on-p: var(--paper); position: relative; border: 0; border-radius: 10px; padding: clamp(1.25rem, 3vw, 2rem); margin: 1rem 0 2rem; background: var(--surface); font-size: 1rem; line-height: 1.55; color: var(--ink); }
+.vd-label { font: 720 1.6rem/1.2 var(--sans); letter-spacing: -0.015em; margin: 0 0 0.9rem; }
+.vd-local { font-size: 0.95rem; padding: 0.8rem 1rem; background: var(--panel-2); border-radius: 6px; }
 .vd-form, .vd-unlock { display: grid; gap: 0.35rem; margin-bottom: 1rem; }
 .vd label { font-weight: 600; font-size: 0.97rem; color: var(--ink); margin-top: 0.75rem; }
 .vd input, .vd textarea {
@@ -13,7 +12,7 @@
 .vd input:focus-visible, .vd textarea:focus-visible { border-color: var(--p); outline-offset: 2px; }
 .vd button {
   font: 550 0.92rem var(--sans); justify-self: start; cursor: pointer;
-  color: var(--on-p, var(--on-accent)); background: var(--p); border: 1px solid transparent; border-radius: 3px;
+  color: var(--on-p); background: var(--p); border: 1px solid transparent; border-radius: 99px;
   min-height: 2.9rem; padding: 0.55rem 1.05rem; margin-top: 0.9rem; transition: filter 200ms;
 }
 .vd button:hover:not(:disabled) { filter: brightness(1.1); }
@@ -35,7 +34,7 @@
 .vd-steps pre code { padding: 0; background: none; margin: 0; }
 .vd-note { font-style: italic; }
 .vd h3 { margin-top: 0; }
-.vd-unlock h3 { font: 650 1.4rem var(--serif); letter-spacing: -0.02em; margin: 0.5rem 0 0; }
+.vd-unlock h3 { font: 650 1.4rem var(--sans); letter-spacing: -0.02em; margin: 0.5rem 0 0; }
 .vd-ok, .vd-err { margin: 0.75rem 0 0; padding: 0.8rem 1rem; font-size: 0.93rem; border: 2px solid; border-radius: 4px; }
 .vd-ok { border-color: #2f8f5b; background: color-mix(in srgb, #2f8f5b 12%, var(--surface)); }
 .vd-err { border-color: #d8433c; background: color-mix(in srgb, #d8433c 12%, var(--surface)); }

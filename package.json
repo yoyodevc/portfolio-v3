@@ -11,15 +11,12 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/besley": "^5.3.1",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/public-sans": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@fontsource/besley": "^5.3.1",
-    "@fontsource/public-sans": "^5.3.1",
     "@mdx-js/rollup": "^3.1.1",
     "@resvg/resvg-js": "^2.6.2",
     "@types/mdx": "^2.0.14",
@@ -34,7 +31,6 @@
     "remark-mdx-frontmatter": "^6.0.0",
     "satori": "^0.64.2",
     "sharp": "^0.35.6",
-    "simple-icons": "^16.39.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.0",
     "yaml": "^2.9.1"

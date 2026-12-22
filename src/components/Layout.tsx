@@ -45,7 +45,6 @@ export default function Layout({ path, children }: { path: string; children: Rea
       <header className="site-header">
         <div className="bar">
           <a className="brand" href="/" aria-label={`JFL, ${site.name}, home`}>JFL</a>
-          <Clock />
           <nav aria-label="Main">
             <ul>
               {nav.map((n) => <li key={n.href}><a href={n.href} aria-current={path === n.href ? 'page' : undefined}>{n.label}</a></li>)}

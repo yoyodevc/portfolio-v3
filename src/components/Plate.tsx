@@ -1,8 +1,7 @@
-// A keyed plate: a screenshot whose caption is wired to it. Point at a numbered phrase and its
-// part of the picture is outlined; press it and the picture moves in for a closer look.
+// A screenshot whose caption is wired to it. Point at an underlined phrase and the light falls on
+// that part of the picture; press it and the picture moves in for a closer look.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { figures, keyed, srcSet, webp, type Box } from '../lib/figures.ts';
-import Campus from './Campus.tsx';
 import Txt from './Txt.tsx';
 
 type Props = {
@@ -11,13 +10,13 @@ type Props = {
   crop?: Box; cropSm?: Box;
   /** A second picture of the same view, wiped in from the right. */
   night?: { src: string; label: string };
-  href?: string; sizes?: string; eager?: boolean; className?: string; trace?: boolean; children?: ReactNode;
+  href?: string; sizes?: string; eager?: boolean; className?: string; children?: ReactNode;
 };
 
 const SMALL = '(max-width: 47.99rem)';
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
-export default function Plate({ src, caption, alt, figure, width, height, crop, cropSm, night, href, sizes = '(min-width: 75rem) 64rem, 94vw', eager, className = '', trace, children }: Props) {
+export default function Plate({ src, caption, alt, figure, width, height, crop, cropSm, night, href, sizes = '(min-width: 75rem) 64rem, 94vw', eager, className = '', children }: Props) {
   const fig = figures[src];
   const W = fig?.width ?? width ?? 1600, H = fig?.height ?? height ?? 1000;
   const { parts, found } = keyed(caption, fig?.keys ?? []);
@@ -61,11 +60,8 @@ export default function Plate({ src, caption, alt, figure, width, height, crop, 
             <img className="plate-night" src={webp(night.src, 1440)} srcSet={srcSet(night.src)} sizes={sizes} alt="" width={W} height={H} loading="lazy" decoding="async" style={{ clipPath: `inset(0 0 0 ${wipe}%)` }} />
           )}
           {found.map((k, i) => (
-            <span key={k.words} className="plate-box" data-on={active === i || undefined} data-shape={k.shape} aria-hidden="true"
-              style={{ left: `${(k.box[0] / W) * 100}%`, top: `${(k.box[1] / H) * 100}%`, width: `${(k.box[2] / W) * 100}%`, height: `${(k.box[3] / H) * 100}%` }}>
-              {k.shape === 'campus' && <Campus trace={trace} />}
-              <i>{i + 1}</i>
-            </span>
+            <span key={k.words} className="plate-box" data-on={active === i || undefined} aria-hidden="true"
+              style={{ left: `${(k.box[0] / W) * 100}%`, top: `${(k.box[1] / H) * 100}%`, width: `${(k.box[2] / W) * 100}%`, height: `${(k.box[3] / H) * 100}%` }} />
           ))}
         </div>
         {href
@@ -84,14 +80,16 @@ export default function Plate({ src, caption, alt, figure, width, height, crop, 
         {parts.map((p, i) => p.key === undefined
           ? <Txt key={i} text={p.text} />
           : (
-            <button key={i} type="button" className="key" aria-pressed={zoomed === p.key} data-on={active === p.key || undefined}
+            // A real button can't wrap across lines in a sentence, so this is a span that acts like one.
+            <span key={i} role="button" tabIndex={0} className="key" aria-pressed={zoomed === p.key} data-on={active === p.key || undefined}
               onClick={() => { setHover(null); zoom(p.key!); }}
               onPointerEnter={(e) => e.pointerType === 'mouse' && zoomed === null && setHover(p.key!)}
               onPointerLeave={() => setHover(null)}
               onFocus={(e) => e.target.matches(':focus-visible') && zoomed === null && setHover(p.key!)}
-              onBlur={() => setHover(null)}>
-              <i aria-hidden="true">{p.key + 1}</i>{p.text}
-            </button>
+              onBlur={() => setHover(null)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setHover(null); zoom(p.key!); } }}>
+              {p.text}
+            </span>
           ))}
       </figcaption>
     </figure>

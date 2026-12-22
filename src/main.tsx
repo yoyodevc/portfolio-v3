@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import '@fontsource-variable/besley';
-import '@fontsource-variable/public-sans';
+import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import './components/vault-demo.css';

@@ -3,7 +3,7 @@
 // If you retake a screenshot, check its boxes here. A phrase that is not in the caption is
 // skipped, so an edited caption never breaks the page.
 export type Box = [x: number, y: number, w: number, h: number];
-export type Key = { words: string; box: Box; shape?: 'campus' };
+export type Key = { words: string; box: Box };
 // `crop` is the part shown in the case study; a click still opens the whole screenshot.
 export type Figure = { width: number; height: number; crop?: Box; keys: Key[] };
 
@@ -11,7 +11,7 @@ export const figures: Record<string, Figure> = {
   '/images/drrmo-eams/live-map.jpg': {
     width: 1440, height: 819,
     keys: [
-      { words: 'the campus border', box: [566, 342, 222, 274], shape: 'campus' },
+      { words: 'the campus border', box: [566, 342, 222, 274] },
       { words: 'who is on duty and sharing their location', box: [233, 706, 102, 59] },
     ],
   },
