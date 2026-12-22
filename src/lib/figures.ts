@@ -8,21 +8,21 @@ export type Figure = { width: number; height: number; keys: Key[] };
 
 export const figures: Record<string, Figure> = {
   '/images/drrmo-eams/live-map.jpg': {
-    width: 1440, height: 819,
+    width: 1920, height: 1092,
     keys: [
-      { words: 'the campus border', box: [566, 342, 222, 274] },
-      { words: 'who is on duty and sharing their location', box: [233, 706, 102, 59] },
+      { words: 'the campus border', box: [670, 484, 398, 492] },
+      { words: 'who is on duty and sharing their location', box: [1397, 221, 470, 868] },
     ],
   },
   '/images/drrmo-eams/accomplishments.jpg': {
-    width: 1440, height: 819,
+    width: 1920, height: 1092,
     keys: [
-      { words: 'duty hours', box: [295, 259, 263, 149] },
-      { words: 'events held', box: [576, 259, 263, 149] },
-      { words: 'people on duty', box: [857, 259, 263, 149] },
-      { words: 'reports filed', box: [1138, 259, 263, 149] },
-      { words: 'hours by week', box: [295, 426, 685, 390] },
-      { words: 'by duty', box: [998, 426, 403, 390] },
+      { words: 'duty hours', box: [394, 400, 350, 171] },
+      { words: 'events held', box: [768, 400, 349, 171] },
+      { words: 'people on duty', box: [1142, 400, 349, 171] },
+      { words: 'reports filed', box: [1516, 400, 351, 171] },
+      { words: 'hours by week', box: [394, 596, 912, 494] },
+      { words: 'by duty', box: [1331, 596, 536, 494] },
     ],
   },
   '/images/drrmo-eams/reports.jpg': {
@@ -34,19 +34,19 @@ export const figures: Record<string, Figure> = {
     ],
   },
   '/images/drrmo-eams/dashboard.jpg': {
-    width: 1440, height: 819,
+    width: 1920, height: 1092,
     keys: [
-      { words: 'events today', box: [273, 102, 266, 96] },
-      { words: 'who is on duty', box: [549, 102, 266, 96] },
-      { words: 'late starts', box: [825, 102, 266, 96] },
-      { words: 'duties nobody has acknowledged yet', box: [1101, 102, 266, 96] },
+      { words: 'events today', box: [394, 259, 354, 168] },
+      { words: 'who is on duty', box: [766, 259, 354, 168] },
+      { words: 'late starts', box: [1138, 259, 354, 168] },
+      { words: 'duties nobody has acknowledged yet', box: [1509, 259, 358, 168] },
     ],
   },
   '/images/drrmo-eams/permission-matrix.jpg': {
-    width: 1440, height: 819,
+    width: 1920, height: 1092,
     keys: [
-      { words: 'which role', box: [540, 190, 826, 45] },
-      { words: 'can do what', box: [274, 270, 230, 385] },
+      { words: 'which role', box: [840, 394, 1027, 82] },
+      { words: 'can do what', box: [396, 531, 450, 559] },
     ],
   },
   '/images/personal-password/screens-light.jpg': {
