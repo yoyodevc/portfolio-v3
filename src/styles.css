@@ -468,10 +468,13 @@ figcaption b { color: var(--ink); font-weight: 700; }
   .tabs { display: block; position: fixed; z-index: 30; right: 0; top: calc(var(--bar) + 0.75rem); bottom: 0.75rem; width: 2.5rem; }
   .tabs ul { display: flex; flex-direction: column; gap: 4px; height: 100%; }
   .tabs li { flex: 1 1 auto; min-height: 0; display: flex; justify-content: flex-end; }
-  .tabs a { display: grid; place-items: center; width: 2rem; writing-mode: vertical-rl; font-size: clamp(0.72rem, 1.6vh, 0.85rem); font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap; background: var(--sheet); color: var(--ink); border-radius: 5px 0 0 5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); transition: width 200ms var(--ease), background-color 200ms; }
+  .tabs a { display: grid; place-items: center; width: 2rem; writing-mode: vertical-rl; font-size: clamp(0.72rem, 1.52vh, 0.85rem); font-weight: 650; line-height: 1; text-decoration: none; white-space: nowrap; background: var(--sheet); color: var(--ink); border-radius: 5px 0 0 5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); transition: width 200ms var(--ease), background-color 200ms; }
   .tabs a:hover { width: 2.35rem; }
   .tabs a[aria-current] { width: 2.5rem; background: var(--ink); color: var(--paper); }
 }
+
+/* Too short for eight readable tabs. */
+@media (max-height: 43.99rem) { .tabs { display: none; } }
 
 /* ---------- Motion ---------- */
 @media (prefers-reduced-motion: no-preference) {

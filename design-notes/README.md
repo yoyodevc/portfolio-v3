@@ -6,7 +6,7 @@
 
 - **Keyed captions.** Point at a numbered phrase to outline that part of the screenshot, press it to zoom in, press again or hit Escape to go back. Boxes live in `src/lib/figures.ts`.
 - **The campus border** from the EAMS live map is traced over the first screenshot, and is the drawing on the 404 page, where the pin sits outside it.
-- **Thumb tabs** on the right edge of the home page (1200px and wider).
+- **Thumb tabs** on the right edge of the home page (windows at least 1200 by 704px).
 - **Tech stack** as a matrix, after the EAMS permission matrix.
 - **Before and after table**: chat bubbles on the left, ticked records on the right.
 - **Lot Selector**: drag from golden hour to night. Both shots were taken from the same camera.
