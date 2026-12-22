@@ -49,8 +49,8 @@ const svg = await satori(
     { type: 'img', props: { src: `data:image/png;base64,${glass.toString('base64')}`, width: 1200, height: 510, style: { position: 'absolute', left: 0, top: 72 } } },
     h({ position: 'absolute', left: 0, top: 72, width: 1200, height: 60, background: 'linear-gradient(#050507, rgba(5,5,7,0))' }),
     h({ position: 'absolute', left: 0, top: 480, width: 1200, height: 110, background: 'linear-gradient(rgba(5,5,7,0), #050507)' }),
-    h({ position: 'absolute', left: 44, top: 34, fontFamily: 'Expanded', fontSize: 66, letterSpacing: -2.5, lineHeight: 1 }, meta.name.replace(/ \S+$/, '')),
-    h({ position: 'absolute', left: 46, bottom: 38, fontFamily: 'Text', fontSize: 38, letterSpacing: -1, lineHeight: 1.1 }, meta.description),
+    h({ position: 'absolute', left: 44, top: 34, fontFamily: 'Expanded', fontSize: 66, letterSpacing: -3, lineHeight: 1 }, meta.name.replace(/ \S+$/, '')),
+    h({ position: 'absolute', left: 46, bottom: 38, fontFamily: 'Text', fontSize: 32, letterSpacing: -0.5, lineHeight: 1.1 }, meta.description),
   ]),
   { width: 1200, height: 630, fonts: [{ name: 'Expanded', data: await font('expanded'), weight: 400 }, { name: 'Text', data: await font('text'), weight: 400 }] },
 );

@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import Arrow from '../components/Arrow.tsx';
+import Crowd from '../components/Crowd.tsx';
 import HowIWork from '../components/HowIWork.tsx';
 import { Clock } from '../components/Layout.tsx';
 import Light from '../components/Light.tsx';
@@ -8,7 +9,7 @@ import PillLink, { byKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import StackMatrix from '../components/StackMatrix.tsx';
 import Txt from '../components/Txt.tsx';
-import { education, experience, now, smaller, teaching } from '../lib/content.ts';
+import { award, education, experience, now, office, smaller, type Small } from '../lib/content.ts';
 import { figures, srcSet, webp, type Box } from '../lib/figures.ts';
 import type { SceneName } from '../lib/scenes.ts';
 import { isTodo, site } from '../lib/site.ts';
@@ -20,8 +21,6 @@ const toolCount = stackGroups.reduce((n, g) => n + g.tools.length, 0);
 const [first, rest] = site.fullName.split(' N. ');
 // "developer", read from the page title so there is one place to edit it.
 const role = site.title.split(', ').slice(1).join(', ');
-// The subject list is read out of the teaching paragraph, so there is one place to edit it.
-const subjects = teaching.match(/^I taught (.+?) at /)?.[1].split(/, | and /) ?? [];
 // "Now: <text>. Updated <date>." split into parts; the words stay exactly as written in content.ts.
 const nowMatch = now.match(/^(Now):\s*(.+?)\s*(Updated [^.]+\.)?$/);
 const nowParts = nowMatch && { label: nowMatch[1], text: nowMatch[2], updated: nowMatch[3] };
@@ -34,7 +33,6 @@ const sections = [
   { id: 'stack', title: 'Tech stack' },
   { id: 'experience', title: 'Experience' },
   { id: 'education', title: 'Education' },
-  { id: 'teaching', title: 'Past teaching' },
   { id: 'contact', title: 'Contact' },
 ];
 const titleOf = (id: string) => sections.find((s) => s.id === id)!.title;
@@ -62,7 +60,7 @@ function JobPicture({ w }: { w: Work }) {
   const { width, height } = fig;
   return (
     <figure className="job-pic">
-      <Panel scene={scene} sizes={w.id === 'personal-password' ? '(min-width: 48rem) 88vw, 178vw' : '(min-width: 64rem) 60vw, 92vw'}
+      <Panel scene={scene} slide={w.id === 'personal-password'} sizes={w.id === 'personal-password' ? '(min-width: 48rem) 88vw, 50rem' : '(min-width: 64rem) 60vw, 92vw'}
         shots={w.id === 'personal-password' ? screens.map((part, i) => ({ src, width, height, part, alt: i ? '' : caption })) : [{ src, width, height, alt: caption }]}>
         <a className="panel-link" href={`/work/${w.id}`} tabIndex={-1} aria-hidden="true" />
       </Panel>
@@ -92,6 +90,30 @@ function Job({ w }: { w: Work }) {
   );
 }
 
+// Text with *stars* around the parts to set bright.
+const Bright = ({ text }: { text: string }) => text.split('*').map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
+
+function Thing({ s }: { s: Small }) {
+  return (
+    <li>
+      {s.shot && (
+        <a className="sm-shot" href={s.live ?? s.repo} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
+          <img src={webp(s.shot, 960)} srcSet={srcSet(s.shot, 1280)} sizes="(min-width: 64rem) 30vw, 80vw" alt="" loading="lazy" decoding="async" width={1280} height={800} />
+        </a>
+      )}
+      <h3>{s.name}</h3>
+      <p>{s.text}{isTodo(s.repo) && <> <Txt text={s.repo} /></>}</p>
+      <p className="sm-stack">{s.stack.join(', ')}</p>
+      {!isTodo(s.repo) && (
+        <p className="btns">
+          {s.live && <PillLink href={s.live} name={s.name} kind="live" />}
+          <PillLink href={s.repo} name={s.name} kind="code" />
+        </p>
+      )}
+    </li>
+  );
+}
+
 export default function Home() {
   return (
     <>
@@ -105,7 +127,7 @@ export default function Home() {
         <Light scene="name" />
         <div className="hero-foot">
           <div>
-            <p className="hero-line">I build the software a state university's offices need.</p>
+            <p className="hero-line">{site.description.split(/(?<=,) /).map((t, i) => <Fragment key={i}>{i > 0 && ' '}<span>{t}</span></Fragment>)}</p>
             <p className="btns">
               <a className="btn primary" href="#work"><span>See the work</span> <Arrow /></a>
               {isTodo(site.email)
@@ -122,6 +144,16 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="facts" aria-label={`${work.find((w) => w.id === office.project)?.title}, ${award.title}`}>
+        <Crowd>
+          <div className="crowd-words" data-project={office.project}>
+            <h2 data-words><a href={`/work/${office.project}`}>{work.find((w) => w.id === office.project)?.title}</a> <span>{office.heading}</span></h2>
+            <p data-words><Bright text={office.text} /></p>
+          </div>
+        </Crowd>
+        <p className="award"><strong>{award.title}</strong> <span>{award.text}</span></p>
+      </section>
+
       <Section id="work" aside={<>{pad(work.length)} projects</>}>
         <ol className="jobs">
           {work.map((w) => <Job key={w.id} w={w} />)}
@@ -129,26 +161,8 @@ export default function Home() {
       </Section>
 
       <Section id="smaller" aside={<>{pad(smaller.length)} projects</>}>
-        <ul className="sm">
-          {smaller.map((s) => (
-            <li key={s.name} data-shot={!!s.shot || undefined}>
-              {s.shot && (
-                <a className="sm-shot" href={s.live ?? s.repo} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
-                  <img src={webp(s.shot, 960)} srcSet={srcSet(s.shot, 1280)} sizes="(min-width: 64rem) 30vw, 92vw" alt="" loading="lazy" decoding="async" width={1280} height={800} />
-                </a>
-              )}
-              <h3>{s.name}</h3>
-              <p>{s.text}{isTodo(s.repo) && <> <Txt text={s.repo} /></>}</p>
-              <p className="sm-stack">{s.stack.join(', ')}</p>
-              {!isTodo(s.repo) && (
-                <p className="btns">
-                  {s.live && <PillLink href={s.live} name={s.name} kind="live" />}
-                  <PillLink href={s.repo} name={s.name} kind="code" />
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ul className="sm">{smaller.filter((s) => s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
+        <ul className="sm-rows">{smaller.filter((s) => !s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
       </Section>
 
       <Section id="how"><HowIWork /></Section>
@@ -178,24 +192,18 @@ export default function Home() {
             ))}
           </ul>
         </Section>
-        <Section id="teaching">
-          <div className="taught">
-            <ul className="subjects" aria-label="Subjects">{subjects.map((s) => <li key={s}>{s}</li>)}</ul>
-            <p>{teaching}</p>
-          </div>
-        </Section>
       </div>
 
       <Section id="contact" className="contact">
         <p className="looking">Looking for full&#8209;time remote developer roles</p>
         {!isTodo(site.email) && <a className="mail" href={`mailto:${site.email}`}>{site.email}</a>}
         <dl className="facts-row">
-          <div><dt>Email</dt><dd>{isTodo(site.email) ? <Txt text={site.email} /> : <a href={`mailto:${site.email}`}>{site.email}</a>}</dd></div>
+          {isTodo(site.email) && <div><dt>Email</dt><dd><Txt text={site.email} /></dd></div>}
           <div><dt>GitHub</dt><dd><a href={site.github}>github.com/yoyodevc</a></dd></div>
-          <div><dt>LinkedIn</dt><dd>{isTodo(site.linkedin) ? <Txt text={site.linkedin} /> : <a href={site.linkedin}>{site.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}</dd></div>
+          <div><dt>CV</dt><dd>{isTodo(site.cv) ? <Txt text={site.cv} /> : <a href={site.cv}>CV (PDF)</a>}</dd></div>
+          <div className="wide"><dt>LinkedIn</dt><dd>{isTodo(site.linkedin) ? <Txt text={site.linkedin} /> : <a href={site.linkedin}>{site.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}</dd></div>
           <div><dt>Time zone</dt><dd>{site.timezone} <Clock /></dd></div>
           <div><dt>Hours</dt><dd><Txt text={site.hours} /></dd></div>
-          <div><dt>CV</dt><dd>{isTodo(site.cv) ? <Txt text={site.cv} /> : <a href={site.cv}>CV (PDF)</a>}</dd></div>
         </dl>
       </Section>
     </>

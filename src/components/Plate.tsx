@@ -1,6 +1,6 @@
 // A whole screenshot whose caption is wired to it. Point at an underlined phrase and the light
 // falls on that part of the picture; press it and the picture moves in for a closer look.
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { figures, keyed, srcSet, webp } from '../lib/figures.ts';
 import Txt from './Txt.tsx';
 
@@ -16,11 +16,20 @@ export default function Plate({ src, caption, figure, width, height }: Props) {
   const [zoomed, setZoomed] = useState<number | null>(null);
   const [view, setView] = useState<CSSProperties>({});
   const active = hover ?? zoomed;
+  // A row of phone screens is too wide to read on a phone, so there it swipes sideways instead of shrinking.
+  const row = useRef<HTMLDivElement>(null);
+  const wide = W / H > 2;
 
   // Move in on a box: as close as fits with some air around it, never past the picture's edge.
   function zoom(i: number) {
     if (zoomed === i) return reset();
     const [x, y, w, h] = found[i].box;
+    const el = row.current;
+    if (el && el.scrollWidth > el.clientWidth + 1) {
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ left: ((x + w / 2) / W) * el.scrollWidth - el.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' });
+      return setZoomed(i);
+    }
     const vw = clamp(Math.max(w * 1.2, h * 1.2 * (W / H)), W / 3.4, W), vh = vw * (H / W);
     setView({
       '--s': W / vw,
@@ -34,15 +43,17 @@ export default function Plate({ src, caption, figure, width, height }: Props) {
   const text = caption.replace(/\[TODO[^\]]*\]/g, '').trim() || 'Screenshot';
   return (
     <figure className="plate" style={{ '--r': `${W} / ${H}` } as CSSProperties} onKeyDown={(e) => e.key === 'Escape' && reset()}>
-      <div className="plate-frame">
-        <div className="plate-view" style={view}>
-          <img src={webp(src, 1440)} srcSet={srcSet(src, W)} sizes="(min-width: 75rem) 64rem, 94vw" alt={text} width={W} height={H} loading="lazy" decoding="async" />
-          {found.map((k, i) => (
-            <span key={k.words} className="plate-box" data-on={active === i || undefined} aria-hidden="true"
-              style={{ left: `${(k.box[0] / W) * 100}%`, top: `${(k.box[1] / H) * 100}%`, width: `${(k.box[2] / W) * 100}%`, height: `${(k.box[3] / H) * 100}%` }} />
-          ))}
+      <div ref={row} className={wide ? 'slide' : undefined}>
+        <div className="plate-frame">
+          <div className="plate-view" style={view}>
+            <img src={webp(src, 1440)} srcSet={srcSet(src, W)} sizes={wide ? '(min-width: 75rem) 64rem, (min-width: 48rem) 94vw, 50rem' : '(min-width: 75rem) 64rem, 94vw'} alt={text} width={W} height={H} loading="lazy" decoding="async" />
+            {found.map((k, i) => (
+              <span key={k.words} className="plate-box" data-on={active === i || undefined} aria-hidden="true"
+                style={{ left: `${(k.box[0] / W) * 100}%`, top: `${(k.box[1] / H) * 100}%`, width: `${(k.box[2] / W) * 100}%`, height: `${(k.box[3] / H) * 100}%` }} />
+            ))}
+          </div>
+          <a className="plate-link" href={src} target="_blank" rel="noopener" title="Open full size"><span className="visually-hidden">Open full size, in a new tab: {figure ?? text}</span></a>
         </div>
-        <a className="plate-link" href={src} target="_blank" rel="noopener" title="Open full size"><span className="visually-hidden">Open full size, in a new tab: {figure ?? text}</span></a>
       </div>
       <figcaption>
         {figure && <b>{figure}. </b>}

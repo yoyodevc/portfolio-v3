@@ -4,8 +4,7 @@ export const site = {
   name: 'John Fredrick Lim',
   fullName: 'John Fredrick N. Lim',
   title: 'John Fredrick Lim, developer',
-  description:
-    'I build the software a state university\'s offices need.',
+  description: 'I build web and mobile apps on my own, from the database to the screen.',
   email: 'johnfredricklim@gmail.com',
   github: 'https://github.com/yoyodevc',
   linkedin: 'https://www.linkedin.com/in/johnfredricklim/',

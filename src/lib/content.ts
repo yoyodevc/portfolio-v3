@@ -1,5 +1,13 @@
 // Home page copy. Edit text here.
-export const now = 'Now: getting DRRMO EAMS ready for deployment and its field test. Updated December 2026.';
+export const now = 'Now: DRRMO EAMS is live. The field test is still open. Updated December 2026.';
+
+// The two facts under the first screen. The parts between *stars* are set bright.
+// The office line is the "Who it's for" section of the DRRMO EAMS case study.
+export const office = { project: 'drrmo-eams', heading: "Who it's for", text: 'An office of *30+ staff* responsible for a campus of *over 20,000 students*.' };
+export const award = {
+  title: 'Best Capstone Award',
+  text: 'for Hatchify, a real-time egg incubator monitoring and alert system (mobile app and IoT hardware), done with WMSU-WESMAARDEC.',
+};
 
 // Smaller things. `live` and `shot` are optional: an entry with a shot shows it as a picture. Shots live in public/images/smaller/.
 export type Small = { name: string; repo: string; live?: string; shot?: string; text: string; stack: string[] };
@@ -46,17 +54,8 @@ export const smaller: Small[] = [
 export const howIWork =
   "I plan before I code. For DRRMO EAMS I wrote the project plan, module boundaries, database design, security checklist and a 53-story backlog before the first feature. I keep PRs small, one story each, with tests and CI on every change. I use AI coding tools, mainly Claude Code, inside that structure: one session per module, scoped to its own folders, with rules it can't break. I write things down so someone else can pick the work up, which is also most of what remote work is.";
 
-// The four facts beside "How I work", each taken from the paragraph above. Edit or remove freely.
-// `words` is the part of the paragraph a fact points back to; it has to match the paragraph exactly.
-export const howFacts = [
-  { words: 'a 53-story backlog before the first feature', big: '53', text: 'stories in the DRRMO EAMS backlog, written before the first feature' },
-  { words: 'I keep PRs small, one story each', big: '1', text: 'story per PR, kept small' },
-  { words: 'with tests and CI on every change', big: 'CI', text: 'and tests on every change' },
-  { words: 'one session per module, scoped to its own folders', big: '1', text: 'Claude Code session per module, scoped to its own folders' },
-];
-
-export const teaching =
-  "I taught OOP, Fundamentals of Database Systems, DSA, Computer Programming 2 and IoT at ZPPSU. I also mentored student teams for hackathons and advised the campus publication.";
+// The backlog, drawn under "How I work" as one bar per story.
+export const backlog = { stories: 53, text: 'stories in the DRRMO EAMS backlog, written before the first feature' };
 
 export const experience = [
   {
@@ -86,6 +85,6 @@ export const education = [
     degree: 'BS Information Technology',
     where: 'Western Mindanao State University',
     when: '2021 to 2025',
-    text: 'Best Capstone Award for Hatchify, a real-time egg incubator monitoring and alert system (mobile app and IoT hardware), done with WMSU-WESMAARDEC.',
+    text: 'Best Capstone Award for Hatchify.',
   },
 ];
