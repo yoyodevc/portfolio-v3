@@ -1,5 +1,6 @@
-// "How I work", with the backlog under it: one bar of light for each story.
+// "How I work", with the backlog under it: one stripe of cloth for each story.
 import { useState } from 'react';
+import Cloth from './Cloth.tsx';
 import { backlog, howIWork } from '../lib/content.ts';
 import { keyed } from '../lib/figures.ts';
 
@@ -15,7 +16,7 @@ export default function HowIWork() {
         {parts.map((p, i) => p.key === undefined ? p.text : <span key={i} className="said" data-on={on || undefined} {...hover}>{p.text}</span>)}
       </p>
       <div className="backlog" data-on={on || undefined} {...hover}>
-        <div className="bars" style={{ '--n': backlog.stories } as React.CSSProperties} aria-hidden="true" />
+        <Cloth stitches={backlog.stories} className="stories" />
         <p><strong>{backlog.stories}</strong> <span>{backlog.text}</span></p>
       </div>
     </>

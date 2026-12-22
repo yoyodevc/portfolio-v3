@@ -1,30 +1,29 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import Arrow from '../components/Arrow.tsx';
-import Crowd from '../components/Crowd.tsx';
+import Cloth from '../components/Cloth.tsx';
 import HowIWork from '../components/HowIWork.tsx';
 import { Clock } from '../components/Layout.tsx';
-import Light from '../components/Light.tsx';
-import Panel from '../components/Panel.tsx';
 import PillLink, { byKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
+import SeaView, { type SeaHandle } from '../components/SeaView.tsx';
+import SkyCard from '../components/SkyCard.tsx';
 import StackMatrix from '../components/StackMatrix.tsx';
 import Txt from '../components/Txt.tsx';
 import { award, education, experience, now, office, smaller, type Small } from '../lib/content.ts';
-import { figures, srcSet, webp, type Box } from '../lib/figures.ts';
-import type { SceneName } from '../lib/scenes.ts';
+import { figures, srcSet, webp } from '../lib/figures.ts';
 import { isTodo, site } from '../lib/site.ts';
 import { stackGroups } from '../lib/stack.ts';
 import { work, type Work } from '../lib/work.ts';
 
 const toolCount = stackGroups.reduce((n, g) => n + g.tools.length, 0);
 
-const [first, rest] = site.fullName.split(' N. ');
+// "John Fredrick N. Lim" on three lines, one span each.
+const lines = site.fullName.replace(/ (?=N\.)/, '\n').replace(' ', '\n').split('\n');
 // "developer", read from the page title so there is one place to edit it.
 const role = site.title.split(', ').slice(1).join(', ');
 // "Now: <text>. Updated <date>." split into parts; the words stay exactly as written in content.ts.
 const nowMatch = now.match(/^(Now):\s*(.+?)\s*(Updated [^.]+\.)?$/);
 const nowParts = nowMatch && { label: nowMatch[1], text: nowMatch[2], updated: nowMatch[3] };
-const pad = (n: number) => String(n).padStart(2, '0');
 
 const sections = [
   { id: 'work', title: 'Selected work' },
@@ -49,21 +48,18 @@ function Section({ id, aside, children, className = '' }: { id: string; aside?: 
   );
 }
 
-// The four phone screens inside the one Personal Password picture.
-const screens: Box[] = [[41, 41, 399, 532], [469, 41, 399, 532], [897, 41, 399, 532], [1325, 41, 399, 532]];
-
-// Each selected project shows its own screenshot, whole. A project without a panel here falls
-// back to the plain figure.
+// Each selected project shows its own screenshot, whole, on a piece of its own sail.
 function JobPicture({ w }: { w: Work }) {
-  const { src, caption } = w.screenshot, scene = ({ 'drrmo-eams': 'eams', 'personal-password': 'password', 'lot-selector': 'lots' } as Record<string, SceneName>)[w.id], fig = src ? figures[src] : undefined;
-  if (!src || !scene || !fig) return <Screenshot {...w.screenshot} />;
-  const { width, height } = fig;
+  const { src, caption } = w.screenshot, fig = src ? figures[src] : undefined;
+  if (!src || !fig) return <Screenshot {...w.screenshot} />;
+  const { width, height } = fig, wide = width / height > 2;
   return (
     <figure className="job-pic">
-      <Panel scene={scene} slide={w.id === 'personal-password'} sizes={w.id === 'personal-password' ? '(min-width: 48rem) 88vw, 50rem' : '(min-width: 64rem) 60vw, 92vw'}
-        shots={w.id === 'personal-password' ? screens.map((part, i) => ({ src, width, height, part, alt: i ? '' : caption })) : [{ src, width, height, alt: caption }]}>
-        <a className="panel-link" href={`/work/${w.id}`} tabIndex={-1} aria-hidden="true" />
-      </Panel>
+      <Cloth project={w.id} className={wide ? 'is-wide' : ''}>
+        <a className="shot" href={`/work/${w.id}`} tabIndex={-1} aria-hidden="true">
+          <img src={webp(src, 960)} srcSet={srcSet(src, width)} sizes={wide ? '(min-width: 56rem) 62vw, 50rem' : '(min-width: 56rem) 62vw, 92vw'} alt="" loading="lazy" decoding="async" width={width} height={height} />
+        </a>
+      </Cloth>
       <figcaption><Txt text={caption} /></figcaption>
     </figure>
   );
@@ -72,20 +68,20 @@ function JobPicture({ w }: { w: Work }) {
 function Job({ w }: { w: Work }) {
   return (
     <li className="job" data-project={w.id}>
+      <JobPicture w={w} />
       <div className="job-text">
-        <h3><a href={`/work/${w.id}`}>{w.title}</a></h3>
+        <h3><a href={`/work/${w.id}`} style={{ viewTransitionName: w.id }}>{w.title}</a></h3>
         <p className="job-sum">{w.summary}</p>
-        <dl className="facts-row">
+        <dl>
           <div><dt>Role</dt><dd>{w.role}</dd></div>
           <div><dt>Year</dt><dd><Txt text={w.year} /></dd></div>
-          <div className="wide"><dt>Stack</dt><dd>{w.stack.map((t, i) => <Fragment key={t}>{i > 0 && ', '}<span>{t}</span></Fragment>)}</dd></div>
+          <div><dt>Stack</dt><dd>{w.stack.map((t, i) => <Fragment key={t}>{i > 0 && ', '}<span>{t}</span></Fragment>)}</dd></div>
         </dl>
         <p className="btns">
           <a className="btn primary" href={`/work/${w.id}`}><span>Read the case study</span> <Arrow /><span className="visually-hidden">: {w.title}</span></a>
           {byKind(w.links ?? []).map((l) => <PillLink key={l.label} href={l.href} name={w.title} />)}
         </p>
       </div>
-      <JobPicture w={w} />
     </li>
   );
 }
@@ -114,98 +110,105 @@ function Thing({ s }: { s: Small }) {
   );
 }
 
+const end = { shot: 'harbour', over: '#contact' } as const;
+
 export default function Home() {
+  const sea = useRef<SeaHandle>(null);
   return (
     <>
-      <section className="hero" aria-labelledby="name">
-        <div className="hero-top">
-          {/* The surname is the glass below, so it is spoken but not set twice. */}
-          <h1 id="name">{first} N.<span className="visually-hidden"> {rest}</span></h1>
-          <p className="role">{role}</p>
-          <p className="open"><i className="on" aria-hidden="true" />Looking for full-time remote developer roles</p>
-        </div>
-        <Light scene="name" />
-        <div className="hero-foot">
-          <div>
-            <p className="hero-line">{site.description.split(/(?<=,) /).map((t, i) => <Fragment key={i}>{i > 0 && ' '}<span>{t}</span></Fragment>)}</p>
+      <SeaView shot="home" over=".voyage" end={end} heading="#name" handle={sea} />
+
+      {/* Two screens over the same water: the name, then the fleet from above. */}
+      <div className="voyage">
+        <section className="hero" aria-labelledby="name">
+          <h1 id="name">{lines.map((l, i) => <Fragment key={l}>{i > 0 && ' '}<span>{l}</span></Fragment>)}</h1>
+          <div className="say">
+            <p className="hero-line">{site.description}</p>
+            <p className="role"><span>{role}.</span> Looking for full-time remote developer roles.</p>
             <p className="btns">
-              <a className="btn primary" href="#work"><span>See the work</span> <Arrow /></a>
+              <a className="btn sun" href="#work"><span>See the work</span> <Arrow /></a>
               {isTodo(site.email)
                 ? <span className="btn">Email me <Txt text={site.email} /></span>
                 : <a className="btn" href={`mailto:${site.email}`}><span>Email me</span></a>}
             </p>
           </div>
+          <SkyCard sea={sea} />
+        </section>
+        <section className="crowd" aria-labelledby="crowd-title">
+          <div>
+            <h2 id="crowd-title"><a href={`/work/${office.project}`}>{work.find((w) => w.id === office.project)?.title}</a> <span>{office.heading}</span></h2>
+            <p><Bright text={office.text} /></p>
+          </div>
+        </section>
+      </div>
+
+      <div className="page">
+        <div className="ribbon" aria-hidden="true" />
+        <div className="notes">
+          <p className="award"><strong>{award.title}</strong> <span>{award.text}</span></p>
           <a className="now-card" href="/now">
             {nowParts
               ? <><b>{nowParts.label}</b> <span>{nowParts.text}</span> {nowParts.updated && <small>{nowParts.updated}</small>}</>
               : <span>{now}</span>}
-            <Arrow size={18} />
+            <Arrow size={20} />
           </a>
         </div>
-      </section>
 
-      <section className="facts" aria-label={`${work.find((w) => w.id === office.project)?.title}, ${award.title}`}>
-        <Crowd>
-          <div className="crowd-words" data-project={office.project}>
-            <h2 data-words><a href={`/work/${office.project}`}>{work.find((w) => w.id === office.project)?.title}</a> <span>{office.heading}</span></h2>
-            <p data-words><Bright text={office.text} /></p>
-          </div>
-        </Crowd>
-        <p className="award"><strong>{award.title}</strong> <span>{award.text}</span></p>
-      </section>
-
-      <Section id="work" aside={<>{pad(work.length)} projects</>}>
-        <ol className="jobs">
-          {work.map((w) => <Job key={w.id} w={w} />)}
-        </ol>
-      </Section>
-
-      <Section id="smaller" aside={<>{pad(smaller.length)} projects</>}>
-        <ul className="sm">{smaller.filter((s) => s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
-        <ul className="sm-rows">{smaller.filter((s) => !s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
-      </Section>
-
-      <Section id="how"><HowIWork /></Section>
-
-      <Section id="stack" aside={<>{pad(toolCount)} tools</>}><StackMatrix /></Section>
-
-      <div className="record">
-        <Section id="experience">
-          <ul>
-            {experience.map((e) => (
-              <li key={e.role}>
-                <p className="when">{e.when}<span className="visually-hidden">, </span> <span>{e.place}</span></p>
-                <div><h3>{e.role}</h3>{e.where && <p className="where">{e.where}</p>}</div>
-                <p><Txt text={e.text} /></p>
-              </li>
-            ))}
-          </ul>
+        <Section id="work" aside={<>{work.length} projects</>}>
+          <ol className="jobs">{work.map((w) => <Job key={w.id} w={w} />)}</ol>
         </Section>
-        <Section id="education">
-          <ul>
-            {education.map((e) => (
-              <li key={e.degree}>
-                <p className="when">{e.when}</p>
-                <div><h3>{e.degree}</h3><p className="where">{e.where}</p></div>
-                <p>{e.text}</p>
-              </li>
-            ))}
-          </ul>
+
+        <Section id="smaller" aside={<>{smaller.length} projects</>}>
+          <ul className="sm">{smaller.filter((s) => s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
+          <ul className="sm-rows">{smaller.filter((s) => !s.shot).map((s) => <Thing key={s.name} s={s} />)}</ul>
         </Section>
+
+        <Section id="how"><HowIWork /></Section>
+
+        <Section id="stack" aside={<>{toolCount} tools</>}><StackMatrix /></Section>
+
+        <div className="record">
+          <Section id="experience">
+            <ul>
+              {experience.map((e) => (
+                <li key={e.role}>
+                  <p className="when">{e.when}<span className="visually-hidden">, </span> <span>{e.place}</span></p>
+                  <div><h3>{e.role}</h3>{e.where && <p className="where">{e.where}</p>}</div>
+                  <p><Txt text={e.text} /></p>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section id="education">
+            <ul>
+              {education.map((e) => (
+                <li key={e.degree}>
+                  <p className="when">{e.when}</p>
+                  <div><h3>{e.degree}</h3><p className="where">{e.where}</p></div>
+                  <p>{e.text}</p>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+        <div className="ribbon" aria-hidden="true" />
       </div>
 
-      <Section id="contact" className="contact">
-        <p className="looking">Looking for full&#8209;time remote developer roles</p>
-        {!isTodo(site.email) && <a className="mail" href={`mailto:${site.email}`}>{site.email}</a>}
-        <dl className="facts-row">
-          {isTodo(site.email) && <div><dt>Email</dt><dd><Txt text={site.email} /></dd></div>}
-          <div><dt>GitHub</dt><dd><a href={site.github}>github.com/yoyodevc</a></dd></div>
-          <div><dt>CV</dt><dd>{isTodo(site.cv) ? <Txt text={site.cv} /> : <a href={site.cv}>CV (PDF)</a>}</dd></div>
-          <div className="wide"><dt>LinkedIn</dt><dd>{isTodo(site.linkedin) ? <Txt text={site.linkedin} /> : <a href={site.linkedin}>{site.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}</dd></div>
-          <div><dt>Time zone</dt><dd>{site.timezone} <Clock /></dd></div>
-          <div><dt>Hours</dt><dd><Txt text={site.hours} /></dd></div>
-        </dl>
-      </Section>
+      {/* The page slides away and the boats come home. */}
+      <div className="harbour">
+        <Section id="contact" className="contact">
+          <p className="looking">Looking for full&#8209;time remote developer roles</p>
+          {!isTodo(site.email) && <a className="mail" href={`mailto:${site.email}`}>{site.email}</a>}
+          <dl>
+            {isTodo(site.email) && <div><dt>Email</dt><dd><Txt text={site.email} /></dd></div>}
+            <div><dt>GitHub</dt><dd><a href={site.github}>github.com/yoyodevc</a></dd></div>
+            <div><dt>LinkedIn</dt><dd>{isTodo(site.linkedin) ? <Txt text={site.linkedin} /> : <a href={site.linkedin}>{site.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}</dd></div>
+            <div><dt>CV</dt><dd>{isTodo(site.cv) ? <Txt text={site.cv} /> : <a href={site.cv}>CV (PDF)</a>}</dd></div>
+            <div><dt>Time zone</dt><dd>{site.timezone} <Clock /></dd></div>
+            <div><dt>Hours</dt><dd><Txt text={site.hours} /></dd></div>
+          </dl>
+        </Section>
+      </div>
     </>
   );
 }

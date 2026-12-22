@@ -5,12 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!--head-->
+    <!-- A project's title travels between pages. The browser reads this before the stylesheet arrives. -->
+    <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <script>
-      document.documentElement.classList.add('js');
-      var theme; try { theme = localStorage.getItem('theme'); } catch (e) {}
-      document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      (function (d) {
+        d.classList.add('js');
+        var theme; try { theme = localStorage.getItem('theme'); } catch (e) {}
+        d.dataset.theme = theme || 'light';
+        // The hour in Zamboanga picks the first picture of the sea. Same steps as src/lib/clock.ts.
+        var h = (Date.now() / 36e5 + 8) % 24;
+        d.dataset.sky = h < 5.4 ? 'night' : h < 7 ? 'dawn' : h < 15.4 ? 'day' : h < 17.35 ? 'gold' : h < 18.15 ? 'dusk' : 'night';
+      })(document.documentElement);
     </script>
-    <!--light-->
+    <!--sea-->
   </head>
   <body>
     <div id="root"><!--app--></div>

@@ -1,4 +1,4 @@
-import Light from '../components/Light.tsx';
+import SeaView from '../components/SeaView.tsx';
 import Txt from '../components/Txt.tsx';
 
 // ---- Edit this list. Newest first. Keep each line short. ----
@@ -12,19 +12,20 @@ const items: { date: string; text: string }[] = [
 
 export default function Now() {
   return (
-    <div className="now">
-      <header>
-        <Light scene="now" className="band" />
-        <div className="wrap">
-          <h1>What I'm working on</h1>
-          <p>Updated <Txt text={updated} /></p>
-        </div>
+    <>
+      <SeaView shot="now" over=".cover" />
+      <header className="cover now">
+        <h1>What I'm working on</h1>
+        <div className="say"><p className="role">Updated <Txt text={updated} /></p></div>
       </header>
-      <ol className="log wrap">
-        {items.map((i) => (
-          <li key={i.date + i.text}><h2><Txt text={i.date} /></h2><p><Txt text={i.text} /></p></li>
-        ))}
-      </ol>
-    </div>
+      <div className="page">
+        <div className="ribbon" aria-hidden="true" />
+        <ol className="log wrap">
+          {items.map((i) => (
+            <li key={i.date + i.text}><h2><Txt text={i.date} /></h2><p><Txt text={i.text} /></p></li>
+          ))}
+        </ol>
+      </div>
+    </>
   );
 }

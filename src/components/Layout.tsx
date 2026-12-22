@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { clockText, hourNow } from '../lib/clock.ts';
 import { site } from '../lib/site.ts';
 
 const nav = [
@@ -28,8 +29,7 @@ function useLight() {
 export function Clock() {
   const [time, setTime] = useState('');
   useEffect(() => {
-    const fmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila' });
-    const tick = () => setTime(fmt.format(new Date()));
+    const tick = () => setTime(clockText(hourNow()));
     tick();
     const t = setInterval(tick, 15_000);
     return () => clearInterval(t);
@@ -37,14 +37,26 @@ export function Clock() {
   return <span className="clock">{time || '--:--'} {site.timezone.split(' ')[0]}</span>;
 }
 
+// The menu steps aside on the way down and comes back on the way up.
+function useTucked() {
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let was = scrollY;
+    const scroll = () => { const y = scrollY; if (Math.abs(y - was) > 6) { setTucked(y > was && y > 160); was = y; } };
+    addEventListener('scroll', scroll, { passive: true });
+    return () => removeEventListener('scroll', scroll);
+  }, []);
+  return tucked;
+}
+
 export default function Layout({ path, children }: { path: string; children: ReactNode }) {
-  const [light, toggleTheme] = useLight();
+  const [light, toggleTheme] = useLight(), tucked = useTucked();
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
-        <div className="bar">
-          <a className="brand" href="/" aria-label={`JFL, ${site.name}, home`}>JFL</a>
+        <a className="brand" href="/" aria-label={`JFL, ${site.name}, home`}>JFL</a>
+        <div className="menu" data-tucked={tucked || undefined}>
           <nav aria-label="Main">
             <ul>
               {nav.map((n) => <li key={n.href}><a href={n.href} aria-current={path === n.href ? 'page' : undefined}>{n.label}</a></li>)}
@@ -59,16 +71,14 @@ export default function Layout({ path, children }: { path: string; children: Rea
       </header>
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="site-footer">
-        <div className="wrap">
-          <p>{site.fullName}</p>
-          <Clock />
-          <ul>
-            <li><a href={site.github}>GitHub</a></li>
-            {!site.linkedin.startsWith('[TODO') && <li><a href={site.linkedin}>LinkedIn</a></li>}
-            <li><a href="/now">Now</a></li>
-            <li><a href="#main">Back to top</a></li>
-          </ul>
-        </div>
+        <p>{site.fullName}</p>
+        <Clock />
+        <ul>
+          <li><a href={site.github}>GitHub</a></li>
+          {!site.linkedin.startsWith('[TODO') && <li><a href={site.linkedin}>LinkedIn</a></li>}
+          <li><a href="/now">Now</a></li>
+          <li><a href="#main">Back to top</a></li>
+        </ul>
       </footer>
     </>
   );

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import '@fontsource-variable/archivo/standard.css';
+import '@fontsource-variable/familjen-grotesk';
+import '@fontsource-variable/hanken-grotesk';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import './components/vault-demo.css';

@@ -2,16 +2,17 @@ import GithubSlugger from 'github-slugger';
 import { Fragment, useMemo, type ComponentProps } from 'react';
 import Arrow from '../components/Arrow.tsx';
 import Art from '../components/Art.tsx';
-import Light from '../components/Light.tsx';
+import Cloth from '../components/Cloth.tsx';
 import PillLink, { byKind, pillKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
+import SeaView from '../components/SeaView.tsx';
 import Txt from '../components/Txt.tsx';
-import type { SceneName } from '../lib/scenes.ts';
+import type { ShotName } from '../lib/sea/shots.ts';
 import { useActive } from '../lib/useActive.ts';
 import { bodies, work, type Work } from '../lib/work.ts';
 
-// The glass at the top of each case study.
-const glass: Record<string, SceneName> = { 'drrmo-eams': 'orbs', 'personal-password': 'ring', 'lot-selector': 'blocks' };
+// Each case study opens on its own boat. A new project borrows the one from the Now page.
+const boats: ShotName[] = ['drrmo-eams', 'personal-password', 'lot-selector'];
 
 function Contents({ headings }: { headings: string[] }) {
   const items = useMemo(() => {
@@ -43,21 +44,24 @@ export default function CaseStudy({ study }: { study: Work }) {
   const Body = bodies[study.id];
   return (
     <article className="case" data-project={study.id}>
-      <header className="case-cover">
-        <Light scene={glass[study.id] ?? 'orbs'} className="band" />
-        <div className="wrap">
-          <div className="case-title">
-            <a className="back" href="/#work"><Arrow size={16} /> <span>Back to selected work</span></a>
-            <h1>{study.title}</h1>
-            <p className="case-sum">{study.summary}</p>
-            {!!study.links?.length && (
-              <p className="btns">
-                {byKind(study.links).map((l) => <PillLink key={l.label} href={l.href} name={study.title} label={pillKind(l.href) === 'code' ? undefined : l.label.replace(/^Demo: /, 'Demo ')} />)}
-              </p>
-            )}
-          </div>
-          <Art id={study.id} />
-          <dl className="facts-row case-meta">
+      <SeaView shot={boats.find((b) => b === study.id) ?? 'now'} over=".cover" />
+      <header className="cover">
+        <a className="back" href="/#work"><Arrow size={18} /> <span>Back to selected work</span></a>
+        <h1 style={{ viewTransitionName: study.id }}>{study.title}</h1>
+        <div className="say">
+          <p className="hero-line">{study.summary}</p>
+          {!!study.links?.length && (
+            <p className="btns">
+              {byKind(study.links).map((l) => <PillLink key={l.label} href={l.href} name={study.title} label={pillKind(l.href) === 'code' ? undefined : l.label.replace(/^Demo: /, 'Demo ')} />)}
+            </p>
+          )}
+        </div>
+      </header>
+
+      <div className="page">
+        <div className="ribbon" aria-hidden="true" />
+        <div className="case-top wrap">
+          <dl>
             <div>
               <dt>Role</dt>
               <dd>{study.role}{study.roleNote && <small> <Txt text={study.roleNote} /></small>}</dd>
@@ -65,24 +69,26 @@ export default function CaseStudy({ study }: { study: Work }) {
             <div><dt>Timeline</dt><dd><Txt text={study.timeline} /></dd></div>
             <div><dt>Stack</dt><dd>{study.stack.map((t, i) => <Fragment key={t}>{i > 0 && ', '}<span>{t}</span></Fragment>)}</dd></div>
           </dl>
+          <Art id={study.id} />
         </div>
-      </header>
 
-      <div className="case-body wrap">
-        {study.headings.length > 1 && <Contents headings={study.headings} />}
-        <div className="prose">
-          {!study.showsLead && <Screenshot {...study.screenshot} figure={study.hasFig1 ? undefined : 'Fig. 1'} />}
-          <Body components={components} />
+        <div className="case-body wrap">
+          {study.headings.length > 1 && <Contents headings={study.headings} />}
+          <div className="prose">
+            {!study.showsLead && <Screenshot {...study.screenshot} figure={study.hasFig1 ? undefined : 'Fig. 1'} />}
+            <Body components={components} />
+          </div>
         </div>
+
+        <a className="next" data-project={next.id} href={`/work/${next.id}`}>
+          <span className="next-text">
+            <small>Next case study</small>
+            <strong><span style={{ viewTransitionName: next.id }}>{next.title}</span> <Arrow size={56} /></strong>
+            <span>{next.summary}</span>
+          </span>
+          <Cloth project={next.id} />
+        </a>
       </div>
-
-      <a className="next" data-project={next.id} href={`/work/${next.id}`}>
-        <span className="wrap">
-          <small>Next case study</small>
-          <strong>{next.title} <Arrow size={56} /></strong>
-          <span>{next.summary}</span>
-        </span>
-      </a>
     </article>
   );
 }
