@@ -8,6 +8,8 @@ export type SceneName = keyof typeof scenes;
 export type View = 'wide' | 'tall';
 export type Scene = {
   size: number[]; scale: number; off: number[]; from: number[]; aim: number[]; width: number; exposure: number;
+  /** Letters drawn for this view, when it does not use the ones named after the scene. */
+  shape?: string;
   /** A heavier outline, for pictures shown small. */
   edge?: number; sat?: number;
   shots?: number[][]; glass?: number[][];

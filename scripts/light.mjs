@@ -117,7 +117,7 @@ if (isMainThread && process.argv[1]?.endsWith('light.mjs')) {
   await mkdir(out, { recursive: true });
   for (const [name, views] of Object.entries(scenes)) if (!only.length || only.includes(name)) for (const [view, s] of Object.entries(views)) if (!process.env.VIEW || process.env.VIEW === view) {
     const k = draft ? 0.4 : 1, W = Math.round(s.size[0] * k), H = Math.round(s.size[1] * k);
-    const p = await picture({ loops: s.glass ? s.glass.map((g) => slab(g, s.size)) : shapes[name] }, { ...s, pos: s.from, dir: [s.aim[0] - s.from[0], s.aim[1] - s.from[1]], ior: [1.32, 1.85] }, W, H, draft ? 15e4 : 14e5);
+    const p = await picture({ loops: s.glass ? s.glass.map((g) => slab(g, s.size)) : shapes[s.shape ?? name] }, { ...s, pos: s.from, dir: [s.aim[0] - s.from[0], s.aim[1] - s.from[1]], ior: [1.32, 1.85] }, W, H, draft ? 15e4 : 14e5);
     // Screenshots stand on a dark panel in both themes, so those need one picture.
     for (const theme of s.glass ? ['dark'] : ['dark', 'light']) await writeFile(`${out}/${name}-${view}${s.glass ? '' : `-${theme}`}.webp`, await sharp(develop(p.film, p.d, p.o, theme === 'light'), { raw: { width: W, height: H, channels: 3 } }).webp({ quality: draft ? 85 : 72 }).toBuffer());
   }

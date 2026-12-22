@@ -136,7 +136,7 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
   if (/swiftshader|llvmpipe|software|basic render/i.test(card) && !force) return null;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   // The canvas has the shape of its box, and the scene covers it: full height, or wider if need be.
-  const raw = sceneOf(name, view), loops = shapes[name as keyof typeof shapes] as Vec[][], box = canvas.getBoundingClientRect();
+  const raw = sceneOf(name, view), loops = shapes[(raw.shape ?? name) as keyof typeof shapes] as Vec[][], box = canvas.getBoundingClientRect();
   const zoom = Math.max(1, (box.width / box.height) * (raw.size[1] / raw.size[0])), by = (v: number[]) => v.map((n) => n * zoom);
   const scene = { ...raw, scale: raw.scale * zoom, off: by(raw.off), from: by(raw.from), aim: by(raw.aim), width: raw.width * zoom, exposure: raw.exposure * zoom };
 
