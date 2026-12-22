@@ -12,7 +12,7 @@ npm run preview  # http://localhost:5181
 | What | File |
 | --- | --- |
 | Email, LinkedIn, CV link, hours | `src/lib/site.ts` |
-| Home page copy | `src/lib/content.ts` (hero line: `src/pages/Home.tsx`) |
+| Home page copy | `src/lib/content.ts` (hero line: `description` in `src/lib/site.ts`) |
 | Case studies | `src/content/work/*.mdx` |
 | /now list | `src/pages/Now.tsx` |
 | Project diagrams | `src/components/Art.tsx` |

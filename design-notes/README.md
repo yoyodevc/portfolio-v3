@@ -1,30 +1,40 @@
-# Redesign v5
+# Version three
 
-**The idea.** The portfolio is a field manual for the work: every screenshot is a numbered plate, and the words in its caption are wired to the exact spot in the picture they describe. The cover is rescue orange by day and goes red-lit like an operations room at night in dark mode, with the name in a textbook Clarendon and the rest in Public Sans, which looks like the typeface EAMS uses.
+**The idea.** The surname is set in glass and a beam of white light goes through it. The light is traced for real in the browser, and each project takes one colour from the spectrum: red for DRRMO EAMS, green for Personal Password, blue for Lot Selector. Everything else stays quiet so the light and the screenshots do the talking.
 
-## Where it shows up
+`before/` is version two, `after/` is version three. Same pages, same widths, dark and light.
 
-- **Keyed captions.** Point at a numbered phrase to outline that part of the screenshot, press it to zoom in, press again or hit Escape to go back. Boxes live in `src/lib/figures.ts`.
-- **The campus border** from the EAMS live map is traced over the first screenshot, and is the drawing on the 404 page, where the pin sits outside it.
-- **Thumb tabs** on the right edge of the home page (windows at least 1200 by 704px).
-- **Tech stack** as a matrix, after the EAMS permission matrix.
-- **Before and after table**: chat bubbles on the left, ticked records on the right.
-- **Lot Selector**: drag from golden hour to night. Both shots were taken from the same camera.
+## What changed from version two
 
-## Removed
+- **Lighter headings.** One thin, wide weight of Archivo for every heading. The heavy ones shouted over the screenshots.
+- **The strongest facts come first.** Who DRRMO EAMS is for sits right under the first screen, on a field of exactly 20,000 dots for the students and 30 lights for the staff. The capstone award is next to it.
+- **Less repetition.** The Past teaching section is gone, because Experience already says it. So are the big "1", "CI", "1" numbers, which repeated the paragraph above them. The 53 stories are drawn as 53 bars instead.
+- **A shorter phone page.** 8,144px at 390 wide, down from 11,243px. Smaller things and the Personal Password screens swipe sideways, and project details run on instead of stacking.
+- **A phone version of the glass name.** Taller, narrower letters, so the name fills the screen instead of shrinking to a strip.
+- **No gap in the project cards.** Details and buttons sit together, centred on the picture.
+- **New DRRMO EAMS pictures** from the read-only demo, including the live map with people on duty.
+- **Readable phone screens in the Personal Password case study.** On a phone the row swipes, and pressing a phrase in the caption slides to the screen it talks about.
 
-| Removed | Why |
+## Where things are
+
+| What | File |
 | --- | --- |
-| tsparticles background | Decoration, and it cost load time |
-| Glass pill nav, film grain, glows, giant footer name | Template ingredients that said nothing about the work |
-| Letter by letter name, italic title swaps, screenshot that follows the cursor | Hover tricks on words instead of on the work |
-| Fraunces and periwinkle on black | Not tied to anything John does |
-| Section numbers, "01 / 03" counters | The order carries no meaning |
-| Pause motion button | Nothing loops any more. What moves is a one-time line and things you press |
-| Collapse button on the tech stack | The new layout is short enough |
+| Live light | `src/lib/light.ts`, scenes in `src/lib/scenes.json`, glass shapes in `src/lib/shapes.json` |
+| Still pictures of the light (first paint, reduced motion, no WebGL) | `node scripts/light.mjs <scene>` writes them to `public/light/` |
+| Dots and lights | `src/components/Crowd.tsx` |
+| Caption phrases tied to a spot in a picture | `src/lib/figures.ts` |
+
+Change a scene or a shape and its still picture has to be rendered again, or the page will jump when the live light takes over.
 
 ## Checks
 
-- Lighthouse mobile, local build, slow container. Home: performance 89 to 95 across three runs. DRRMO case study: 97 and 99. Accessibility, best practices and SEO: 100 on both. The old home page scored 56 for performance and 96 for accessibility on the same machine.
-- axe, all pages, both themes: one finding, the empty corner cell of the before and after table. It was already in the content.
+- Lighthouse mobile on the local build, one run each. Home and the DRRMO EAMS case study both score 100 for performance, accessibility, best practices and SEO. Layout shift is 0.
+- axe on all six pages, both themes, at 1440 and 390. One finding, the empty corner cell of the before and after table, which comes from the content.
 - No sideways scroll from 320 to 1920px.
+- Keyboard: skip link, theme switch, caption zoom and Escape, tech stack filter, vault demo.
+
+## Weak spots
+
+- The live light has only been tested with software rendering. It still needs a look on a real phone and a real graphics card. It turns itself off if it runs too slowly.
+- Fig. 5 of the DRRMO EAMS case study is an old picture with test events in it, because the Site reports tab does not load in the demo.
+- Without JavaScript the dots do not show. The sentence does.
