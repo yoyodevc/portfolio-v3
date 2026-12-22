@@ -1,5 +1,5 @@
 import GithubSlugger from 'github-slugger';
-import { useMemo, type ComponentProps } from 'react';
+import { Fragment, useMemo, type ComponentProps } from 'react';
 import Arrow from '../components/Arrow.tsx';
 import Art from '../components/Art.tsx';
 import Light from '../components/Light.tsx';
@@ -63,7 +63,7 @@ export default function CaseStudy({ study }: { study: Work }) {
               <dd>{study.role}{study.roleNote && <small> <Txt text={study.roleNote} /></small>}</dd>
             </div>
             <div><dt>Timeline</dt><dd><Txt text={study.timeline} /></dd></div>
-            <div><dt>Stack</dt><dd>{study.stack.join(', ')}</dd></div>
+            <div><dt>Stack</dt><dd>{study.stack.map((t, i) => <Fragment key={t}>{i > 0 && ', '}<span>{t}</span></Fragment>)}</dd></div>
           </dl>
         </div>
       </header>

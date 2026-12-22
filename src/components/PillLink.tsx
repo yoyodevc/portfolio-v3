@@ -32,7 +32,7 @@ export default function PillLink({ href, label, name, kind = pillKind(href) }: {
   if (kind === 'soon' || !href) return <span className="btn is-soon">{text}</span>;
   return (
     <a className={`btn is-${kind}`} href={href} target="_blank" rel="noreferrer">
-      {kind === 'code' ? <GitHubMark /> : kind === 'release' ? <Package /> : null}
+      {kind === 'code' ? <GitHubMark /> : kind === 'release' ? <Package /> : <i className="on" aria-hidden="true" />}
       <span>{text}</span>
       {kind === 'live' && <UpRight />}
       <span className="visually-hidden"> ({name}, opens in a new tab)</span>

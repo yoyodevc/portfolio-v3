@@ -1,7 +1,7 @@
 // The tech stack, set large. A tool carries a bar of colour for each selected project it shipped
 // in; picking a project leaves only its tools lit.
 import { useState } from 'react';
-import { stackGroups } from '../lib/stack.ts';
+import { logo, stackGroups } from '../lib/stack.ts';
 import { work } from '../lib/work.ts';
 
 const projects = work.map((w) => ({ id: w.id, title: w.title, stack: w.stack }));
@@ -36,6 +36,7 @@ export default function StackMatrix() {
             <ul>
               {g.tools.map((tool) => (
                 <li key={tool.name} data-hit={picked ? tool.refs.some((r) => r.id === picked) : undefined}>
+                  {logo(tool.name) && <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`/icons.svg#${logo(tool.name)}`} /></svg>}
                   <span>{tool.name}</span>
                   {tool.refs.length > 0 && (
                     <>

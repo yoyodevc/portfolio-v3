@@ -42,7 +42,7 @@ await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${new UR
 
 const h = (style, children) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children } });
 // The share image is the first screen of the site: the name, the glass and what he builds.
-const glass = await sharp('public/light/name-wide-dark.webp').resize(1200).png().toBuffer();
+const glass = await sharp('public/light/name-wide-dark.webp').extract({ left: 400, top: 0, width: 1600, height: 680 }).resize(1200).png().toBuffer();
 const font = (name) => readFile(`scripts/fonts/archivo-${name}.woff`);
 const svg = await satori(
   h({ width: '100%', height: '100%', position: 'relative', background: '#050507', color: '#f7f7fa' }, [

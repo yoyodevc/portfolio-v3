@@ -29,13 +29,13 @@ void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) *
 
 // Ray state: A = position, direction. B = wavelength 0..1, brightness, seed.
 const EMIT = `${HEAD}${RNG}
-uniform uint uFrame; uniform int uSize; uniform vec2 uPos, uDir, uBand; uniform float uWidth;
+uniform uint uFrame; uniform int uSize; uniform vec2 uPos, uDir; uniform float uWidth;
 layout(location = 0) out vec4 A; layout(location = 1) out vec4 B;
 void main() {
   ivec2 q = ivec2(gl_FragCoord.xy); uint s = hash(uint(q.x + q.y * uSize) + uFrame * 28672U);
   float x = rnd(s) * 2. - 1.;
   A = vec4(uPos + vec2(-uDir.y, uDir.x) * x * uWidth, uDir);
-  B = vec4(mix(uBand.x, uBand.y, rnd(s)), 1., rnd(s), 0.);
+  B = vec4(rnd(s), 1., rnd(s), 0.);
 }`;
 
 const step = (loops: number) => `${HEAD}${RNG}
@@ -135,7 +135,10 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
   const card = [gl.RENDERER, info?.UNMASKED_RENDERER_WEBGL].map((k) => k && gl.getParameter(k)).join(' ');
   if (/swiftshader|llvmpipe|software|basic render/i.test(card) && !force) return null;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  const scene = sceneOf(name, view), loops = shapes[(scene.shape ?? name) as keyof typeof shapes] as Vec[][];
+  // The canvas has the shape of its box, and the scene covers it: full height, or wider if need be.
+  const raw = sceneOf(name, view), loops = shapes[name as keyof typeof shapes] as Vec[][], box = canvas.getBoundingClientRect();
+  const zoom = Math.max(1, (box.width / box.height) * (raw.size[1] / raw.size[0])), by = (v: number[]) => v.map((n) => n * zoom);
+  const scene = { ...raw, scale: raw.scale * zoom, off: by(raw.off), from: by(raw.from), aim: by(raw.aim), width: raw.width * zoom, exposure: raw.exposure * zoom };
 
   // ---- The outline as line segments with smooth normals, plus one bounding box per loop.
   const segs: number[] = [], normals: number[] = [], boxes: number[] = [], ranges: number[] = [];
@@ -191,8 +194,7 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
   const rays = [0, 1].map(() => { const a = texture(S, S, gl.RGBA32F), b = texture(S, S, gl.RGBA32F); return { a, b, f: target(a, b) }; });
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
 
-  const k = Math.min(devicePixelRatio, 1.5), box = canvas.getBoundingClientRect();
-  const W = Math.round(Math.min(2200, Math.max(box.width, (box.height * scene.size[0]) / scene.size[1]) * k)), H = Math.round((W * scene.size[1]) / scene.size[0]);
+  const k = Math.min(devicePixelRatio, 1.5, 2400 / box.width), W = Math.round(box.width * k), H = Math.round(box.height * k);
   canvas.width = W; canvas.height = H;
   const now = texture(W, H, gl.RGBA16F), nowF = target(now), sum = texture(W, H, gl.RGBA16F), sumF = target(sum), mask = texture(W, H, gl.RGBA8), maskF = target(mask);
   gl.bindVertexArray(gl.createVertexArray());
@@ -200,7 +202,7 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
   gl.viewport(0, 0, W, H);
   gl.useProgram(P.mask.p); bind(0, outline, P.mask.u.uSeg);
   gl.bindFramebuffer(gl.FRAMEBUFFER, maskF);
-  gl.uniform2f(P.mask.u.uRes, W, H); gl.uniform2fv(P.mask.u.uOff, scene.off); gl.uniform1f(P.mask.u.uScale, scene.scale); gl.uniform1f(P.mask.u.uPx, W / scene.size[0]); gl.uniform1f(P.mask.u.uEdge, scene.edge ?? 1);
+  gl.uniform2f(P.mask.u.uRes, W, H); gl.uniform2fv(P.mask.u.uOff, scene.off); gl.uniform1f(P.mask.u.uScale, scene.scale); gl.uniform1f(P.mask.u.uPx, (H * zoom) / scene.size[1]); gl.uniform1f(P.mask.u.uEdge, scene.edge ?? 1);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   // ---- One frame
@@ -213,7 +215,7 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
     const d = [aim[0] - scene.from[0], aim[1] - scene.from[1]], len = Math.hypot(d[0], d[1]);
     gl!.disable(gl!.BLEND); gl!.viewport(0, 0, S, rows);
     let u = P.emit.u; gl!.useProgram(P.emit.p); gl!.bindFramebuffer(gl!.FRAMEBUFFER, rays[0].f);
-    gl!.uniform1ui(u.uFrame, frame); gl!.uniform1i(u.uSize, S); gl!.uniform2fv(u.uPos, scene.from); gl!.uniform2f(u.uDir, d[0] / len, d[1] / len); gl!.uniform1f(u.uWidth, scene.width); gl!.uniform2fv(u.uBand, scene.band ?? [0, 1]);
+    gl!.uniform1ui(u.uFrame, frame); gl!.uniform1i(u.uSize, S); gl!.uniform2fv(u.uPos, scene.from); gl!.uniform2f(u.uDir, d[0] / len, d[1] / len); gl!.uniform1f(u.uWidth, scene.width);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, nowF); gl!.clearColor(0, 0, 0, 0); gl!.clear(gl!.COLOR_BUFFER_BIT);
     for (let b = 0; b < BOUNCES; b++) {
@@ -277,8 +279,7 @@ export async function startLight(canvas: HTMLCanvasElement, name: SceneName, vie
   function point(e: PointerEvent) {
     const r = canvas.getBoundingClientRect(), y = e.clientY - r.top;
     if (!live || y < -40 || y > r.height * 1.15) return;
-    // The canvas covers its box, so undo that crop to find the point in the scene.
-    const s = Math.max(r.width / W, r.height / H), x = (e.clientX - r.left - r.width / 2) / (H * s / 2), v = -(y - r.height / 2) / (H * s / 2);
+    const x = ((e.clientX - r.left) * 2 - r.width) / r.height, v = 1 - (y * 2) / r.height;
     touched = true;
     goal = [Math.max(x, scene.from[0] + 0.9), v];
     wake();

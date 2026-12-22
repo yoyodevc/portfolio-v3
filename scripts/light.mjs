@@ -83,7 +83,7 @@ function glass(shape, o, W, H) {
 
 // The same two "prints" as the shader: light on black, and ink on paper.
 export function develop(film, d, o, light) {
-  const out = Buffer.alloc(film.length), P = [0.965, 0.965, 0.972], K = o.black ?? [0.02, 0.02, 0.026];
+  const out = Buffer.alloc(film.length), P = [0.965, 0.965, 0.972], K = o.glass ? [0.043, 0.043, 0.052] : [0.02, 0.02, 0.026];
   for (let i = 0, j = 0; i < film.length; i += 3, j++) {
     const rim = Math.exp((-Math.abs(d[j]) * 0.7) / o.edge), body = (d[j] < 0 ? 1 : 0) * o.edge ** 2, c = [film[i] * o.exposure, film[i + 1] * o.exposure, film[i + 2] * o.exposure].map((v) => Math.max(0, v)), sum = (c[0] + c[1] + c[2]) / 3;
     for (let k = 0; k < 3; k++) {
@@ -95,6 +95,12 @@ export function develop(film, d, o, light) {
   }
   return out;
 }
+
+// A screenshot is mounted in a slab of glass: a rounded box, given in pixels of the picture.
+const slab = ([x, y, w, h, r], [W, H]) => [[x + r, y + h - r, 180], [x + w - r, y + h - r, 90], [x + w - r, y + r, 0], [x + r, y + r, -90]].flatMap(([cx, cy, from]) => Array.from({ length: 9 }, (_, i) => {
+  const a = ((from - 90 * (i / 8)) * Math.PI) / 180;
+  return [(cx + r * Math.cos(a) - W / 2) / (H / 2), (H / 2 - cy - r * Math.sin(a)) / (H / 2)];
+}));
 
 export async function picture(shape, opt, W, H, count = 1e6) {
   const o = { scale: 1, off: [0, 0], ior: [1.42, 1.62], spread: 0, width: 0.05, exposure: 1, sat: 1.35, edge: 1, bounces: 12, ...opt };
@@ -111,7 +117,8 @@ if (isMainThread && process.argv[1]?.endsWith('light.mjs')) {
   await mkdir(out, { recursive: true });
   for (const [name, views] of Object.entries(scenes)) if (!only.length || only.includes(name)) for (const [view, s] of Object.entries(views)) if (!process.env.VIEW || process.env.VIEW === view) {
     const k = draft ? 0.4 : 1, W = Math.round(s.size[0] * k), H = Math.round(s.size[1] * k);
-    const p = await picture({ loops: shapes[s.shape ?? name] }, { ...s, pos: s.from, dir: [s.aim[0] - s.from[0], s.aim[1] - s.from[1]], ior: [1.32, 1.85] }, W, H, draft ? 15e4 : 14e5);
-    for (const theme of ['dark', 'light']) await writeFile(`${out}/${name}-${view}-${theme}.webp`, await sharp(develop(p.film, p.d, p.o, theme === 'light'), { raw: { width: W, height: H, channels: 3 } }).webp({ quality: draft ? 85 : 72 }).toBuffer());
+    const p = await picture({ loops: s.glass ? s.glass.map((g) => slab(g, s.size)) : shapes[name] }, { ...s, pos: s.from, dir: [s.aim[0] - s.from[0], s.aim[1] - s.from[1]], ior: [1.32, 1.85] }, W, H, draft ? 15e4 : 14e5);
+    // Screenshots stand on a dark panel in both themes, so those need one picture.
+    for (const theme of s.glass ? ['dark'] : ['dark', 'light']) await writeFile(`${out}/${name}-${view}${s.glass ? '' : `-${theme}`}.webp`, await sharp(develop(p.film, p.d, p.o, theme === 'light'), { raw: { width: W, height: H, channels: 3 } }).webp({ quality: draft ? 85 : 72 }).toBuffer());
   }
 }

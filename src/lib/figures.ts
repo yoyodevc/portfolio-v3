@@ -4,8 +4,7 @@
 // skipped, so an edited caption never breaks the page.
 export type Box = [x: number, y: number, w: number, h: number];
 export type Key = { words: string; box: Box };
-// `crop` is the part shown in the case study; a click still opens the whole screenshot.
-export type Figure = { width: number; height: number; crop?: Box; keys: Key[] };
+export type Figure = { width: number; height: number; keys: Key[] };
 
 export const figures: Record<string, Figure> = {
   '/images/drrmo-eams/live-map.jpg': {
@@ -27,7 +26,7 @@ export const figures: Record<string, Figure> = {
     ],
   },
   '/images/drrmo-eams/reports.jpg': {
-    width: 1440, height: 819, crop: [232, 0, 1190, 640],
+    width: 1440, height: 819,
     keys: [
       { words: 'missed and late site reports', box: [279, 272, 1093, 92] },
       { words: 'on-time, late, overdue and missed counts', box: [715, 432, 624, 160] },
@@ -35,7 +34,7 @@ export const figures: Record<string, Figure> = {
     ],
   },
   '/images/drrmo-eams/dashboard.jpg': {
-    width: 1440, height: 819, crop: [232, 0, 1180, 480],
+    width: 1440, height: 819,
     keys: [
       { words: 'events today', box: [273, 102, 266, 96] },
       { words: 'who is on duty', box: [549, 102, 266, 96] },
@@ -44,7 +43,7 @@ export const figures: Record<string, Figure> = {
     ],
   },
   '/images/drrmo-eams/permission-matrix.jpg': {
-    width: 1440, height: 819, crop: [232, 0, 1180, 660],
+    width: 1440, height: 819,
     keys: [
       { words: 'which role', box: [540, 190, 826, 45] },
       { words: 'can do what', box: [274, 270, 230, 385] },
@@ -112,5 +111,7 @@ export function keyed(caption: string, keys: Key[]): { parts: Part[]; found: Key
 }
 
 // WebP copies made by scripts/images.mjs.
-export const webp = (src: string, w: 480 | 960 | 1440) => src.replace('/images/', '/_img/').replace(/\.\w+$/, `-${w}.webp`);
-export const srcSet = (src: string) => ([480, 960, 1440] as const).map((w) => `${webp(src, w)} ${w}w`).join(', ');
+const widths = [480, 960, 1440, 1920] as const;
+export const webp = (src: string, w: (typeof widths)[number]) => src.replace('/images/', '/_img/').replace(/\.\w+$/, `-${w}.webp`);
+// `width` is the width of the original: a copy is never larger than that.
+export const srcSet = (src: string, width: number) => widths.filter((w, i) => !i || widths[i - 1] < width).map((w) => `${webp(src, w)} ${Math.min(w, width)}w`).join(', ');

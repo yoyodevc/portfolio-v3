@@ -5,7 +5,7 @@ import { sceneOf, type SceneName } from '../lib/scenes.ts';
 
 const still = (scene: SceneName, view: string, theme: string) => `url(/light/${scene}-${view}-${theme}.webp)`;
 
-export default function Light({ scene, className = '', lazy }: { scene: SceneName; className?: string; /** Start when scrolled to, and only on larger screens. */ lazy?: boolean }) {
+export default function Light({ scene, className = '' }: { scene: SceneName; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
   const [round, setRound] = useState(0);
@@ -14,7 +14,6 @@ export default function Light({ scene, className = '', lazy }: { scene: SceneNam
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let stop: (() => void) | null | undefined, gone = false;
     const small = matchMedia('(max-width: 47.99rem)');
-    if (lazy && small.matches) return;
     // Everything people read comes first: wait for the page to finish and go quiet.
     const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
     const start = () => idle(async () => {
@@ -24,18 +23,23 @@ export default function Light({ scene, className = '', lazy }: { scene: SceneNam
       stop = await startLight(canvas.current, scene, small.matches ? 'tall' : 'wide', setLive).catch(() => null);
       if (gone) stop?.();
     });
-    const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); start(); } });
     // Then for the first sign of a person, or a few seconds, whichever comes first.
     const signs = ['pointermove', 'pointerdown', 'scroll', 'keydown'];
     let timer = 0;
-    const go = () => { clearTimeout(timer); signs.forEach((n) => removeEventListener(n, go)); if (!gone) { if (lazy) near.observe(canvas.current!); else start(); } };
+    const go = () => { clearTimeout(timer); signs.forEach((n) => removeEventListener(n, go)); if (!gone) start(); };
     const ready = () => { signs.forEach((n) => addEventListener(n, go, { passive: true })); timer = window.setTimeout(go, 3000); };
     if (document.readyState === 'complete') ready(); else addEventListener('load', ready, { once: true });
-    // A phone turned sideways needs the other composition, on a fresh canvas.
+    // A box that changes shape, like a phone turned sideways, needs a fresh canvas.
+    const el = canvas.current!, first = { w: el.clientWidth, h: el.clientHeight };
+    let settle = 0;
     const flip = () => { setLive(false); setRound((r) => r + 1); };
-    small.addEventListener('change', flip);
-    return () => { gone = true; stop?.(); clearTimeout(timer); signs.forEach((n) => removeEventListener(n, go)); near.disconnect(); removeEventListener('load', ready); small.removeEventListener('change', flip); };
-  }, [scene, lazy, round]);
+    const resized = new ResizeObserver(() => {
+      clearTimeout(settle);
+      if (Math.abs(el.clientWidth / first.w - 1) > 0.08 || Math.abs(el.clientHeight / first.h - 1) > 0.08) settle = window.setTimeout(flip, 250);
+    });
+    resized.observe(el);
+    return () => { gone = true; stop?.(); clearTimeout(timer); signs.forEach((n) => removeEventListener(n, go)); resized.disconnect(); clearTimeout(settle); removeEventListener('load', ready); };
+  }, [scene, round]);
 
   // Only the picture for the current theme and shape is downloaded.
   const vars = {

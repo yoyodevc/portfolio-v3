@@ -8,3 +8,7 @@ export const stackGroups: { label: string; tools: string[] }[] = [
   { label: 'Infra and tools', tools: ['Docker', 'NGINX', 'Netlify', 'GitHub'] },
   { label: 'AI tools', tools: ['Claude Code', 'ChatGPT Codex', 'Higgsfield'] },
 ];
+
+// Logos are symbols in public/icons.svg, named after the tool. These have none there.
+const plain = ['Zustand', 'ChatGPT Codex', 'Higgsfield'];
+export const logo = (name: string) => plain.includes(name) ? null : name.replace(' Native', '').toLowerCase().replace(/[^a-z]+/g, '-');
