@@ -11,14 +11,18 @@ const items: { date: string; text: string }[] = [
 
 export default function Now() {
   return (
-    <div className="page wrap">
-      <h1>What I'm working on</h1>
-      <p className="when">Updated <Txt text={updated} /></p>
-      <ul className="rows">
+    <div className="now">
+      <header>
+        <div className="wrap">
+          <h1>What I'm working on</h1>
+          <p>Updated <Txt text={updated} /></p>
+        </div>
+      </header>
+      <ol className="log wrap">
         {items.map((i) => (
           <li key={i.date + i.text}><h2><Txt text={i.date} /></h2><p><Txt text={i.text} /></p></li>
         ))}
-      </ul>
+      </ol>
     </div>
   );
 }

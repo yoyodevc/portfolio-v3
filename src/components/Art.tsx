@@ -85,7 +85,7 @@ function Lots() {
   return (
     <>
       <p className="art-title">Pick a lot and the camera flies to it</p>
-      <svg className="lots" viewBox="32 -2 346 256" role="img" aria-label="Isometric drawing of subdivision lots with one lot selected and a house placed on it">{lots}</svg>
+      <svg className="lots" viewBox="34 10 376 236" role="img" aria-label="Isometric drawing of subdivision lots with one lot selected and a house placed on it">{lots}</svg>
       <p className="chips"><span>Filter by status</span><span>price</span><span>area</span><code>?lot= keeps it shareable</code></p>
     </>
   );

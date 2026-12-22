@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import './vault-demo.css';
+
 
 // A browser-only walk through of the vault's envelope encryption.
 // Everything runs locally with the Web Crypto API. Nothing is sent anywhere.

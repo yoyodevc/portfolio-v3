@@ -1,22 +1,22 @@
-/* The vault demo reads as an instrument panel: hairlines, mono values, the project's colour for progress. */
-.vd { position: relative; border: 1px solid var(--rule); border-radius: 6px; padding: clamp(1.25rem, 3vw, 2rem); margin: 1rem 0 2rem; background: var(--surface); font-size: 1rem; line-height: 1.55; color: var(--ink); }
-.vd::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--p, var(--accent)); border-radius: 6px 6px 0 0; }
-.vd-label { color: var(--p, var(--accent)); margin: 0 0 0.75rem; }
-.vd-local { font-size: 0.95rem; padding: 0.8rem 1rem; border-left: 2px solid var(--p, var(--accent)); background: var(--panel); border-radius: 0 4px 4px 0; }
+/* The vault demo is a worked form: fields at the top, then each step fills in as it runs. */
+.vd { --surface: var(--sheet); --p: var(--dot); --on-p: #fff; position: relative; border: 2px solid var(--rule); border-radius: 6px; padding: clamp(1.25rem, 3vw, 2rem); margin: 1rem 0 2rem; background: var(--surface); font-size: 1rem; line-height: 1.55; color: var(--ink); }
+[data-theme='dark'] .vd { --on-p: #0d1722; }
+.vd-label { font: 650 1.4rem/1.2 var(--serif); letter-spacing: -0.015em; margin: 0 0 0.9rem; }
+.vd-local { font-size: 0.95rem; padding: 0.8rem 1rem; background: var(--panel); border-radius: 4px; }
 .vd-form, .vd-unlock { display: grid; gap: 0.35rem; margin-bottom: 1rem; }
-.vd label { font: 450 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.02em; color: var(--ink-2); margin-top: 0.75rem; }
+.vd label { font-weight: 600; font-size: 0.97rem; color: var(--ink); margin-top: 0.75rem; }
 .vd input, .vd textarea {
   font: 0.9rem var(--mono); color: var(--ink); background: var(--paper);
   border: 1px solid var(--rule); border-radius: 4px; padding: 0.65rem 0.75rem; width: 100%; min-width: 0; transition: border-color 200ms;
 }
 .vd input:hover, .vd textarea:hover { border-color: var(--ink-3); }
-.vd input:focus-visible, .vd textarea:focus-visible { border-color: var(--p, var(--accent)); outline-offset: 2px; }
+.vd input:focus-visible, .vd textarea:focus-visible { border-color: var(--p); outline-offset: 2px; }
 .vd button {
   font: 550 0.92rem var(--sans); justify-self: start; cursor: pointer;
-  color: var(--on-p, var(--on-accent)); background: var(--p, var(--accent)); border: 1px solid transparent; border-radius: 99px;
-  padding: 0.7rem 1.3rem; margin-top: 0.9rem; transition: transform 300ms var(--out), filter 200ms;
+  color: var(--on-p, var(--on-accent)); background: var(--p); border: 1px solid transparent; border-radius: 3px;
+  min-height: 2.9rem; padding: 0.55rem 1.05rem; margin-top: 0.9rem; transition: filter 200ms;
 }
-.vd button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.vd button:hover:not(:disabled) { filter: brightness(1.1); }
 .vd button:disabled { opacity: 0.55; cursor: progress; }
 .vd-unlock label + .vd-row button { background: transparent; color: var(--ink); border-color: var(--rule); }
 .vd-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
@@ -25,17 +25,17 @@
 .vd-status { font: 0.78rem var(--mono); color: var(--ink-2); min-height: 1.3em; }
 .vd-steps { list-style: none; counter-reset: v; padding: 0; margin: 0 0 1rem; border-top: 1px solid var(--rule); }
 .vd-steps li { counter-increment: v; position: relative; margin: 0; padding: 1rem 0 1rem 2.75rem; border-bottom: 1px solid var(--rule); transition: color 300ms; }
-.vd-steps li::before { content: counter(v, decimal-leading-zero); position: absolute; left: 0; top: 1.05rem; font: 0.75rem var(--mono); color: var(--ink-3); }
-.vd-steps li[data-done="true"]::before { content: '\2713'; color: var(--p, var(--accent)); font-size: 0.9rem; top: 0.95rem; }
+.vd-steps li::before { content: counter(v); position: absolute; left: 0; top: 1rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2px solid var(--rule); font: 700 0.85rem/1 var(--sans); color: var(--ink-2); }
+.vd-steps li[data-done="true"]::before { content: '\2713'; background: var(--p); border-color: var(--p); color: var(--on-p); }
 .vd-steps li[data-done="false"] { color: var(--ink-2); }
-.vd-steps h3 { font: 550 1rem/1.4 var(--sans); letter-spacing: 0; margin: 0 0 0.2rem; color: var(--ink); }
+.vd-steps h3 { font: 650 1.05rem/1.4 var(--sans); letter-spacing: 0; margin: 0 0 0.2rem; color: var(--ink); }
 .vd-steps p { margin: 0 0 0.35rem; font-size: 0.93rem; }
-.vd-steps code { display: block; white-space: pre-wrap; word-break: break-all; font-size: 0.76rem; background: var(--paper); color: var(--p, var(--accent)); padding: 0.5rem 0.65rem; border-radius: 4px; margin-top: 0.4rem; }
+.vd-steps code { display: block; white-space: pre-wrap; word-break: break-all; font-size: 0.76rem; background: var(--paper); color: var(--p); padding: 0.5rem 0.65rem; border-radius: 4px; margin-top: 0.4rem; }
 .vd-steps pre { margin: 0.4rem 0 0; font-size: 0.76rem; background: var(--paper); }
 .vd-steps pre code { padding: 0; background: none; margin: 0; }
 .vd-note { font-style: italic; }
 .vd h3 { margin-top: 0; }
-.vd-unlock h3 { font: 400 1.5rem var(--serif); letter-spacing: -0.02em; margin: 0.5rem 0 0; }
-.vd-ok, .vd-err { margin: 0.75rem 0 0; padding: 0.8rem 1rem; font-size: 0.93rem; border-left: 2px solid; border-radius: 0 4px 4px 0; }
-.vd-ok { border-color: #5be08f; background: color-mix(in srgb, #5be08f 12%, var(--surface)); }
-.vd-err { border-color: #ff7a4d; background: color-mix(in srgb, #ff7a4d 12%, var(--surface)); }
+.vd-unlock h3 { font: 650 1.4rem var(--serif); letter-spacing: -0.02em; margin: 0.5rem 0 0; }
+.vd-ok, .vd-err { margin: 0.75rem 0 0; padding: 0.8rem 1rem; font-size: 0.93rem; border: 2px solid; border-radius: 4px; }
+.vd-ok { border-color: #2f8f5b; background: color-mix(in srgb, #2f8f5b 12%, var(--surface)); }
+.vd-err { border-color: #d8433c; background: color-mix(in srgb, #d8433c 12%, var(--surface)); }

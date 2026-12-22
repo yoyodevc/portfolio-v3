@@ -1,101 +1,80 @@
 import GithubSlugger from 'github-slugger';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, type ComponentProps } from 'react';
+import Arrow from '../components/Arrow.tsx';
 import Art from '../components/Art.tsx';
+import PillLink, { byKind, pillKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import Txt from '../components/Txt.tsx';
-import { work, type Work } from '../lib/work.ts';
-import Arrow from '../components/Arrow.tsx';
-import PillLink, { byKind, pillKind } from '../components/PillLink.tsx';
-
-const pad = (n: number) => String(n).padStart(2, '0');
+import { useActive } from '../lib/useActive.ts';
+import { bodies, work, type Work } from '../lib/work.ts';
 
 function Contents({ headings }: { headings: string[] }) {
   const items = useMemo(() => {
     const slugger = new GithubSlugger();
     return headings.map((text) => ({ text, id: slugger.slug(text) }));
   }, [headings]);
-  const [active, setActive] = useState('');
-  useEffect(() => {
-    // The current section is the last heading above the upper third of the screen.
-    const update = () => {
-      let current = '';
-      for (const { id } of items) if ((document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight / 3) current = id;
-      setActive(current);
-    };
-    update();
-    addEventListener('scroll', update, { passive: true });
-    return () => removeEventListener('scroll', update);
-  }, [items]);
+  const active = useActive(items.map((h) => h.id));
   return (
     <nav className="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">Contents</h2>
       <ol>
-        {items.map((h, i) => (
-          <li key={h.id}>
-            <a href={`#${h.id}`} aria-current={active === h.id ? 'location' : undefined}><span aria-hidden="true">{pad(i + 1)}</span>{h.text}</a>
-          </li>
-        ))}
+        {items.map((h) => <li key={h.id}><a href={`#${h.id}`} aria-current={active === h.id ? 'location' : undefined}>{h.text}</a></li>)}
       </ol>
     </nav>
   );
 }
 
+// The CSS lays tables out as grids, which would drop their meaning for screen readers, so the
+// roles are written out.
+const components = {
+  table: (p: ComponentProps<'table'>) => <table role="table" {...p} />,
+  tr: (p: ComponentProps<'tr'>) => <tr role="row" {...p} />,
+  th: (p: ComponentProps<'th'>) => <th role="columnheader" {...p} />,
+  td: (p: ComponentProps<'td'>) => <td role="cell" {...p} />,
+};
+
 export default function CaseStudy({ study }: { study: Work }) {
-  const index = work.indexOf(study);
-  const next = work[(index + 1) % work.length];
-  const { Body } = study;
+  const next = work[(work.indexOf(study) + 1) % work.length];
+  const Body = bodies[study.id];
   return (
     <article className="case" data-project={study.id}>
-      <div className="progress" aria-hidden="true" />
-      <header className="case-hero">
-        <div className="hero-glow" aria-hidden="true" />
+      <header className="case-cover">
         <div className="wrap">
-          <div className="case-top">
+          <div className="case-title">
             <a className="back" href="/#work"><Arrow size={16} /> <span>Back to selected work</span></a>
-            <p className="num" aria-hidden="true">{pad(index + 1)} <span>/ {pad(work.length)}</span></p>
+            <h1>{study.title}</h1>
+            <p className="case-sum">{study.summary}</p>
+            {!!study.links?.length && (
+              <p className="btns">
+                {byKind(study.links).map((l) => <PillLink key={l.label} href={l.href} name={study.title} label={pillKind(l.href) === 'code' ? undefined : l.label.replace(/^Demo: /, 'Demo ')} />)}
+              </p>
+            )}
           </div>
-          <h1>{study.title}</h1>
-          <p className="lede">{study.summary}</p>
-          {!!study.links?.length && (
-            <p className="pbtn-row case-actions">
-              {byKind(study.links).map((l) => <PillLink key={l.label} href={l.href} name={study.title} size="lg" label={pillKind(l.href) === 'code' ? undefined : l.label.replace(/^Demo: /, 'Demo ')} />)}
-            </p>
-          )}
-          <dl className="case-meta">
+          <Art id={study.id} />
+          <dl className="form case-meta">
             <div>
               <dt>Role</dt>
-              <dd>{study.role}{study.roleNote && <span className="role-note"> <Txt text={study.roleNote} /></span>}</dd>
+              <dd>{study.role}{study.roleNote && <small> <Txt text={study.roleNote} /></small>}</dd>
             </div>
-            <div>
-              <dt>Timeline</dt>
-              <dd><Txt text={study.timeline} /></dd>
-            </div>
-            <div>
-              <dt>Stack</dt>
-              <dd>
-                <ul className="tags">{study.stack.map((s) => <li key={s}>{s}</li>)}</ul>
-              </dd>
-            </div>
+            <div><dt>Timeline</dt><dd><Txt text={study.timeline} /></dd></div>
+            <div><dt>Stack</dt><dd>{study.stack.join(', ')}</dd></div>
           </dl>
-        </div>
-        <div className="wrap">
-          <div className="stage case-stage" data-spot><Art id={study.id} /></div>
         </div>
       </header>
 
       <div className="case-body wrap">
         {study.headings.length > 1 && <Contents headings={study.headings} />}
         <div className="prose">
-          <Screenshot {...study.screenshot} figure="Fig. 1" />
-          <Body />
+          {!study.showsLead && <Screenshot {...study.screenshot} figure={study.hasFig1 ? undefined : 'Fig. 1'} />}
+          <Body components={components} />
         </div>
       </div>
 
       <a className="next" data-project={next.id} href={`/work/${next.id}`}>
-        <span className="wrap next-in">
+        <span className="wrap">
           <small>Next case study</small>
-          <strong>{next.title} <Arrow size={64} /></strong>
-          <span className="next-sum">{next.summary}</span>
+          <strong>{next.title} <Arrow size={56} /></strong>
+          <span>{next.summary}</span>
         </span>
       </a>
     </article>
