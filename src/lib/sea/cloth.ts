@@ -45,8 +45,8 @@ export class Cloth {
 
   private fixed = (i: number) => i < COLS || i >= N - COLS;
 
-  /** Moves the cloth on by 1/60 of a second. */
-  step(wind: number) {
+  /** Moves the cloth on by 1/60 of a second. `side` is 1 when the wind fills it, -1 when it fills the other way, and near 0 it flaps. */
+  step(wind: number, side = 1) {
     const { now, old, threads: { a, b, rest } } = this, t = (this.clock += 1 / 60);
     for (let r = 1; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c, k = i * 3, u = c / (COLS - 1), v = r / (ROWS - 1);
@@ -58,7 +58,7 @@ export class Cloth {
       // Gusts run across the sail from the mast to the free edge, which moves the most.
       const gust = 0.62 + 0.30 * Math.sin(t * 1.1 + u * 2.2) + (0.18 + 0.45 * u) * Math.sin(u * 8.5 - t * 5.2 + v * 3.1) * (0.6 + 0.4 * Math.sin(t * 0.7 + v * 4));
       const vx = now[k] - old[k], vy = now[k + 1] - old[k + 1], vz = now[k + 2] - old[k + 2];
-      const blow = (gust * (0.35 + wind) * 0.0016 * nz + 0.0002 * nx) - (vx * nx + vy * ny + vz * nz) * 0.03;
+      const blow = ((gust * side + (1 - Math.abs(side)) * 1.5 * u * Math.sin(u * 7 - t * 13 + v * 2.5)) * (0.35 + wind) * 0.0016 * nz + 0.0002 * nx) - (vx * nx + vy * ny + vz * nz) * 0.03;
       old[k] = now[k]; old[k + 1] = now[k + 1]; old[k + 2] = now[k + 2];
       now[k] += vx * 0.985 + nx * blow; now[k + 1] += vy * 0.985 + ny * blow - 0.00012; now[k + 2] += vz * 0.985 + nz * blow;
     }

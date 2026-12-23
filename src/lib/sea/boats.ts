@@ -24,9 +24,11 @@ export const SAIL_SPAN: [number, number] = [1.18, 1.05];
 const linear = (h: string): V3 => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as V3;
 export { linear };
 
+/** Each corner is a place, a direction, a colour, a spot on the painted band, and how far it turns with the boom. */
 export function buildRig(fine: boolean): Float32Array {
   const out: number[] = [];
-  const put = (p: V3, n: V3, c: V3, m: [number, number]) => out.push(...p, ...n, ...c, ...m);
+  let turns: [number, number] = [0, 0]; // for the start and the end of the next tube
+  const put = (p: V3, n: V3, c: V3, m: [number, number], k = 0) => out.push(...p, ...n, ...c, ...m, k);
   type Point = { p: V3; m: [number, number] };
   // Turns a grid of points into triangles with smooth normals.
   const skin = (rows: Point[][], c: V3, flip = 1) => {
@@ -44,7 +46,7 @@ export function buildRig(fine: boolean): Float32Array {
       return Array.from({ length: sides + 1 }, (_, k) => { const a = (k / sides) * Math.PI * 2, n = [0, 1, 2].map((q) => side[q] * Math.cos(a) + over[q] * Math.sin(a)) as V3; return { p: p.map((v, q) => v + n[q] * r) as V3, n }; });
     });
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++)
-      for (const v of [rings[i][k], rings[i + 1][k], rings[i][k + 1], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]]) put(v.p, v.n, c, [-1, 0]);
+      for (const [v, r] of [[rings[i][k], i], [rings[i + 1][k], i + 1], [rings[i][k + 1], i], [rings[i][k + 1], i], [rings[i + 1][k], i + 1], [rings[i + 1][k + 1], i + 1]] as const) put(v.p, v.n, c, [-1, 0], turns[0] + ((turns[1] - turns[0]) * r) / (rings.length - 1));
   };
 
   // Hull: widest in the middle, swept up to a point at both ends.
@@ -73,10 +75,13 @@ export function buildRig(fine: boolean): Float32Array {
   const head = along(tl, tr, 0.42), foot: V3 = [-0.13, 0.02, -0.035];
   head[1] += 0.06; head[2] = -0.035;
   tube([foot, head], 0.016, 0.010, '#8a5a23');
+  turns = [1, 1];
   tube([along(tl, tr, -0.06), along(tl, tr, 0.4), along(tl, tr, 1.07)], 0.011, 0.007, wood);
   tube([along(bl, br, -0.06), along(bl, br, 0.4), along(bl, br, 1.06)], 0.011, 0.007, wood);
   const rope = '#6a5238';
+  turns = [1, 0]; // this rope runs from the boom to the hull, so only one end turns
   tube([br, [0.93, 0.2, 0]], 0.0024, 0.0024, rope);
+  turns = [0, 0];
   tube([head, [-0.95, 0.27, 0]], 0.0022, 0.0022, rope);
   tube([head, [0.95, 0.27, 0]], 0.0022, 0.0022, rope);
   return new Float32Array(out);

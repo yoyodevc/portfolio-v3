@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, t
 import type { Sea } from '../lib/sea/scene.ts';
 import type { ShotName } from '../lib/sea/shots.ts';
 
-export type SeaHandle = { setHour(hour: number): void; setWeather(wind: number, clouds: number): void };
+export type SeaHandle = { setHour(hour: number): void; setWeather(wind: number, clouds: number): void; view(): Sea | null };
 type Props = {
   shot: ShotName;
   /** The part of the page the sea shows through. */
@@ -14,6 +14,8 @@ type Props = {
   /** A heading made of one span per line, to stand on the horizon. */
   heading?: string;
   handle?: Ref<SeaHandle>;
+  /** Told when the live scene starts, and when it has to stop. */
+  onLive?: (on: boolean) => void;
 };
 
 const DPR = () => Math.min(devicePixelRatio || 1, 2);
@@ -33,7 +35,7 @@ function letters(h: HTMLElement) {
   return { canvas, box: { x: box.left - pad, y: box.top + scrollY - pad, w, h: height } };
 }
 
-export default function SeaView({ shot, over, end, heading, handle }: Props) {
+export default function SeaView({ shot, over, end, heading, handle, onLive }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), sea = useRef<Sea | null>(null);
   const want = useRef<{ hour?: number; weather?: [number, number] }>({});
   const [live, setLive] = useState(false);
@@ -41,7 +43,9 @@ export default function SeaView({ shot, over, end, heading, handle }: Props) {
   useImperativeHandle(handle, () => ({
     setHour(hour) { want.current.hour = hour; sea.current?.setHour(hour); if (sea.current) document.documentElement.style.setProperty('--sky-ink', sea.current.ink); },
     setWeather(...w) { want.current.weather = w; sea.current?.setWeather(...w); },
+    view: () => sea.current,
   }), []);
+  useEffect(() => onLive?.(live), [live, onLive]);
 
   useEffect(() => {
     const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, off = new AbortController(), on = { signal: off.signal, passive: true };
@@ -72,6 +76,7 @@ export default function SeaView({ shot, over, end, heading, handle }: Props) {
       const stopped = () => { sea.current = null; root.removeAttribute('data-name'); root.style.removeProperty('--sky-ink'); setLive(false); };
       try { view = new Sea(canvas.current, { shot, hour: want.current.hour, still, force, onStop: stopped }); } catch { return; }
       sea.current = view;
+      if (force) (window as unknown as { __sea: Sea }).__sea = view; // for the tests
       if (want.current.weather) view.setWeather(...want.current.weather);
       if (want.current.hour !== undefined) root.style.setProperty('--sky-ink', view.ink);
 
@@ -100,10 +105,10 @@ export default function SeaView({ shot, over, end, heading, handle }: Props) {
       // Hold a sail and pull, or touch the water.
       const at = (e: PointerEvent): [number, number] => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
       let was: [number, number] | null = null, holding = false;
-      const inSea = (e: Event) => { const t = e.target as Element; return (part.contains(t) || !!last?.contains(t)) && !t.closest('a, button, input, label'); };
+      const inSea = (e: Event) => { if (view.sailingNow) return false; const t = e.target as Element; return (part.contains(t) || !!last?.contains(t)) && !t.closest('a, button, input, label'); };
       if (!still) {
         addEventListener('pointermove', (e) => {
-          if (e.pointerType === 'touch' && !holding) return;
+          if (view.sailingNow || (e.pointerType === 'touch' && !holding)) return;
           const p = at(e); view.point(...p, was ? Math.hypot(p[0] - was[0], p[1] - was[1]) : 0); was = p;
           if (e.pointerType === 'mouse') root.style.cursor = holding ? 'grabbing' : inSea(e) && view.over(...p) ? 'grab' : '';
         }, on);

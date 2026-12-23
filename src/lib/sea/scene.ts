@@ -2,14 +2,18 @@
 //
 // Each frame has two passes. The first draws the boats upside down into a small picture. The second
 // draws sky and water over the whole screen, looks the boats' reflections up in that picture, and
-// then draws the boats themselves.
+// then draws the boats themselves. Under sail (see voyage.ts) the water also has real height and a
+// wake, and the engine view draws part of the screen again with shaders that show the working.
 import { context } from './context.ts';
 import { buildRig, linear, paints, SAIL, SAIL_SPAN, type Boat } from './boats.ts';
 import { Cloth, COLS, ROWS } from './cloth.ts';
-import { add, clamp, cross, dot, lookAt, mix, model, multiply, norm, perspective, point, random, scale, sub, unmodel, type Mat, type V2, type V3 } from './math.ts';
+import { add, bow, clamp, cross, dot, lookAt, mix, model, multiply, norm, perspective, point, random, scale, starboard, sub, unmodel, type Mat, type V2, type V3 } from './math.ts';
 import { FOV, HORIZON, shots, TAN, type Shot, type ShotName } from './shots.ts';
+import type { Hull, Ripples } from './ripples.ts';
 import * as code from './shaders.ts';
 import { manilaHour, moonPhase, skyAt, type Sky } from './sky.ts';
+import type { Spray } from './spray.ts';
+import type { Ship, Voyage } from './voyage.ts';
 
 export type Options = {
   shot: ShotName;
@@ -21,18 +25,28 @@ export type Options = {
   /** Called when the scene can't go on, so the page can show its still picture again. */
   onStop?: () => void;
 };
-type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
-type Afloat = Boat & { cloth?: Cloth; sheet?: WebGLTexture; m: Mat };
+export type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
+type Afloat = Ship & { cloth?: Cloth; sheet?: WebGLTexture };
+type Made = { p: WebGLProgram; shaders: WebGLShader[] };
+type Trio = Record<'sea' | 'rig' | 'sail', Program>;
+/** What a trip needs besides the scene. Downloaded only when someone goes sailing. */
+export type Kit = { voyage: Voyage; ripples?: Ripples; spray: Spray };
+/** One of the engine's own pictures, and where on the screen to put it, in CSS pixels. */
+export type Inset = { kind: 'mirror' | 'wake' | 'cloth'; x: number; y: number; w: number; h: number };
 
 const FLIP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-const STRIDE = 44;
+const STRIDE = 48, TURN = Math.PI / 180;
 
 export class Sea {
   /** The colour text on the sky should have right now. */
   ink = '';
   wind = 0.45;
   private gl: WebGL2RenderingContext;
-  private programs: Record<'sea' | 'rig' | 'sail' | 'name' | 'light', Program>;
+  private plain: Trio;
+  private sailing: Trio | null = null;
+  private xray: Trio | null = null;
+  private more: Record<'name' | 'light', Program>;
+  private show: Program | null = null;
   private rigs: { vao: WebGLVertexArrayObject; count: number }[];
   private grids: { vao: WebGLVertexArrayObject; count: number }[];
   private lights = { vao: null as WebGLVertexArrayObject | null, buffer: null as WebGLBuffer | null, count: 0 };
@@ -66,6 +80,15 @@ export class Sea {
   private owed = 0;
   private time = 4;
   private slow = 0;
+  private tan = TAN;
+  private kit: Kit | null = null;
+  /** From where on the screen the working shows: 0 is all of it, 1 is none. */
+  split = 1;
+  insets: Inset[] = [];
+  /** What the last frame took. The card's own time is only known where the browser tells it. */
+  stats = { script: 0, card: 0, calls: 0, triangles: 0, points: 0, frame: 16 };
+  private timer: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; asked: WebGLQuery[] } | null = null;
+  onFrame: (() => void) | null = null;
   private shown = true;
   private lazy = false;
   private watchers: { disconnect(): void }[] = [];
@@ -77,14 +100,12 @@ export class Sea {
     this.hour = this.wantHour = options.hour ?? this.shot.hour ?? manilaHour();
     this.sky = skyAt(this.hour);
     this.ink = this.sky.ink;
-    this.programs = {
-      sea: this.build(code.SEA_V, code.SEA_F), rig: this.build(code.RIG_V, code.RIG_F), sail: this.build(code.SAIL_V, code.SAIL_F),
-      name: this.build(code.NAME_V, code.NAME_F), light: this.build(code.LIGHT_V, code.LIGHT_F),
-    };
+    this.plain = this.trio();
+    this.more = { name: this.build(code.NAME_V, code.NAME_F), light: this.build(code.LIGHT_V, code.LIGHT_F) };
     this.empty = gl.createVertexArray();
     this.rigs = [true, false].map((fine) => {
       const data = buildRig(fine), vao = this.mesh(data);
-      for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, at); }
+      for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36], [4, 1, 44]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, at); }
       return { vao, count: (data.length * 4) / STRIDE };
     });
     this.grids = [[78, 62], [16, 12]].map(([w, h]) => {
@@ -162,6 +183,94 @@ export class Sea {
   release() { this.held?.boat.cloth!.release(); this.held = null; }
   over(x: number, y: number) { return !!this.hit(x, y); }
 
+  // ---------- Under sail ----------
+
+  /** Has the shaders for a trip made ahead of time, off to the side where the browser can. */
+  async warm(kind: 'sailing' | 'xray') {
+    const defs = kind === 'xray' ? ['SAILING', 'XRAY'] : ['SAILING'], { gl } = this, side = gl.getExtension('KHR_parallel_shader_compile');
+    if (this[kind]) return;
+    const made = this.started[kind] ??= this.starts(defs);
+    if (side) while (!gl.isContextLost() && made.some((m) => !gl.getProgramParameter(m.p, side.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 16));
+    this[kind] ??= this.finishAll(made);
+    if (kind === 'xray') this.show ??= this.build(code.SHOW_V, code.SHOW_F);
+  }
+  private started: Partial<Record<'sailing' | 'xray', Made[]>> = {};
+  /** Makes a program for a part that is downloaded later. */
+  program(vertex: string, fragment: string) { return this.build(vertex, fragment); }
+  get context() { return this.gl; }
+  /** The boats on the water now. A trip starts with them. */
+  get boats() { return { near: this.near, far: this.far }; }
+  /** Puts a sail that moves on a boat. */
+  rig(b: Boat): Afloat { return { ...b, m: new Float32Array(16), cloth: new Cloth(SAIL, b.seed), sheet: this.gl.createTexture() }; }
+
+  board(kit: Kit) {
+    const { eye, target } = this.shot.camera(this.aspect, 0), v = kit.voyage;
+    this.progress = this.wantProgress = 0; this.held = null; this.rings = [];
+    v.leaveFrom({ eye, target, fov: FOV });
+    // The hulls in the order the water needs them: yours first.
+    this.near = [v.mine, ...this.near.filter((b) => b !== v.mine), ...v.marks] as Afloat[];
+    this.kit = kit; this.split = 1;
+  }
+  /** Back to the page. The boats return to their places. */
+  ashore() {
+    const { kit } = this; if (!kit) return;
+    for (const b of kit.voyage.marks as Afloat[]) this.gl.deleteTexture(b.sheet!);
+    for (const b of this.near) if (!kit.voyage.marks.includes(b)) this.gl.deleteTexture(b.sheet!);
+    kit.ripples?.dispose(); kit.spray.dispose(); this.kit = null; this.split = 1; this.insets = []; this.onFrame = null;
+    this.ready.delete(this.shot); this.near = []; this.layout(true); this.draw();
+  }
+  get sailingNow() { return !!this.kit; }
+
+  /** The wake and the spray, sixty times a second. */
+  private stir({ voyage: v, ripples, spray }: Kit) {
+    const hull = (b: Afloat): Hull => ({ x: b.at[0], z: b.at[1], yaw: b.yaw, size: b.size });
+    ripples?.step(this.near.map(hull));
+    const f = bow(v.me.yaw), s = starboard(v.me.yaw), much = v.splash * 7 + clamp((v.me.ahead - 1.8) / 5) * 2.2, up = 0.8 + v.splash * 2.6;
+    for (let n = much; n > 0 && Math.random() < n; n--) {
+      const port = Math.random() < 0.5 ? -1 : 1, from = point(v.mine.m, [-0.80 + Math.random() * 0.25, 0.02, -port * 0.10]);
+      spray.throw([from[0], from[1] + 0.05, from[2]], [f[0] * v.me.ahead * 0.55 + s[0] * port * (0.7 + v.splash), up, f[1] * v.me.ahead * 0.55 + s[1] * port * (0.7 + v.splash)], 0.10 + v.splash * 0.10);
+    }
+    const { to, speed } = v.air; spray.step(1 / 60, [to[0] * speed, 0, to[1] * speed]);
+  }
+
+  /** Where a place in the scene is on the screen, in CSS pixels, and how far ahead of the camera. */
+  project([x, y, z]: V3): [x: number, y: number, ahead: number] {
+    const m = this.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * this.canvas.clientWidth, (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * this.canvas.clientHeight, w];
+  }
+  /** Swaps the wave code for another version. Gives back what is wrong with it, or null when it runs. */
+  setWaves(source: string): string | null {
+    const make = (defs: string[]) => this.build(code.SEA_V, code.SEA_F(source), defs);
+    let real: Program, plan: Program | null = null;
+    // The driver counts lines from the top of the whole shader. Count from the top of this text instead.
+    const above = code.SEA_F('\0').split('\0')[0].split('\n').length;
+    try { real = make(['SAILING']); plan = this.xray && make(['SAILING', 'XRAY']); } catch (e) {
+      return String((e as Error).message).split('\n').filter((l) => /error/i.test(l)).slice(0, 3).map((l) => l.replace(/^ERROR: \d+:(\d+): /, (_, n) => `Line ${+n - above}: `)).join('\n') || 'This does not run.';
+    }
+    const { gl } = this; if (this.sailing) { gl.deleteProgram(this.sailing.sea.p); this.sailing.sea = real; } if (this.xray && plan) { gl.deleteProgram(this.xray.sea.p); this.xray.sea = plan; }
+    return null;
+  }
+
+  /** Shows one of the engine's own textures on the screen. */
+  private picture({ p, u }: Program, { kind, x, y, w, h }: Inset, kit: Kit) {
+    const { gl, canvas } = this, k = canvas.width / canvas.clientWidth, from = kind === 'mirror' ? this.mirror.colour : kind === 'wake' ? kit.ripples?.texture : this.near[0].sheet;
+    if (!from) return;
+    gl.viewport(Math.round(x * k), Math.round(canvas.height - (y + h) * k), Math.round(w * k), Math.round(h * k)); gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(p); gl.bindVertexArray(this.empty); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, from); gl.uniform1i(u.from, 4); gl.uniform1i(u.kind, ['mirror', 'wake', 'cloth'].indexOf(kind));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.DEPTH_TEST); gl.viewport(0, 0, canvas.width, canvas.height); this.count(2);
+  }
+  /** Asks the graphics card how long it takes, where the browser allows that. The answer comes a few frames later. */
+  private ask() {
+    const { gl } = this; if (!this.kit || !this.insets.length) return false;
+    const ext = this.timer ? this.timer.ext : gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return false;
+    const { asked } = (this.timer ??= { ext, asked: [] as WebGLQuery[] });
+    if (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = asked.shift()!; if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) this.stats.card = mix(this.stats.card || gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, 0.1); gl.deleteQuery(q); }
+    if (asked.length > 3) return false;
+    const q = gl.createQuery(); asked.push(q); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return true;
+  }
+  /** What the engine view can say about itself. */
+  get facts() { return { width: this.canvas.width, height: this.canvas.height, quality: this.quality, boats: this.near.length + this.far.length, cloths: this.near.length, timed: !!this.timer }; }
+
   stop() { cancelAnimationFrame(this.frame); this.frame = 0; this.watchers.forEach((w) => w.disconnect()); this.watchers = []; this.options.onStop?.(); }
   dispose() { this.options.onStop = undefined; this.stop(); this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 
@@ -183,10 +292,17 @@ export class Sea {
     this.time += Math.min(dt, 50) / 1000;
     this.settle(1 - Math.exp(-dt / 110));
     this.owed = Math.min(this.owed + dt, 50);
-    for (; this.owed >= 16; this.owed -= 16.667) for (const b of this.near) b.cloth!.step(this.wind);
+    const began = performance.now();
+    for (; this.owed >= 16; this.owed -= 16.667) {
+      this.kit?.voyage.step(1 / 60, this.time - this.owed / 1000, this.wind);
+      for (const b of this.near) if (!this.kit || Math.hypot(b.at[0] - this.eye[0], b.at[1] - this.eye[2]) < 75) b.cloth!.step(this.wind, b.belly);
+      if (this.kit) this.stir(this.kit);
+    }
     for (const r of this.rings) r.age += dt / 1000;
     this.rings = this.rings.filter((r) => r.age < 5);
-    this.draw();
+    this.draw(dt / 1000);
+    this.stats.script = mix(this.stats.script, performance.now() - began, 0.08); this.stats.frame = dt;
+    this.onFrame?.();
     if (this.shown) this.play();
   };
   /** Watches the frame rate: first fewer pixels, then only draw on scroll, and at worst hand back to the still picture. */
@@ -195,6 +311,7 @@ export class Sea {
     this.slow = dt > 24 ? this.slow + (dt > 120 ? 4 : 1) : Math.max(0, this.slow - 1);
     if (this.slow < 28) return;
     this.slow = 0;
+    if (this.kit) { if (this.quality > 0.4) { this.quality *= 0.8; this.layout(); } return; }
     if (dt > 120 && this.quality < 1) return this.stop();
     if (this.quality > 0.5) { this.quality *= 0.72; this.layout(); } else this.lazy = true;
   }
@@ -203,7 +320,7 @@ export class Sea {
     const { canvas, gl } = this, w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, ratio = Math.min(devicePixelRatio || 1, w < 700 ? 2 : 1.75) * this.quality;
     canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
     const before = this.aspect; this.aspect = w / h;
-    if (fresh || !this.near.length || Math.abs(before - this.aspect) > 0.004) { ({ near: this.near, far: this.far } = this.rigUp(this.shot)); this.scatter(); }
+    if (!this.kit && (fresh || !this.near.length || Math.abs(before - this.aspect) > 0.004)) { ({ near: this.near, far: this.far } = this.rigUp(this.shot)); this.scatter(); }
     const m = this.mirror; m.w = Math.max(2, canvas.width >> 1); m.h = Math.max(2, canvas.height >> 1);
     m.fbo ??= gl.createFramebuffer(); m.colour ??= gl.createTexture(); m.depth ??= gl.createRenderbuffer();
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.colour); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); this.filter(gl.LINEAR);
@@ -247,17 +364,19 @@ export class Sea {
 
   private axes({ eye, target }: { eye: V3; target: V3 }): [V3, V3, V3] { const f = norm(sub(target, eye)), r = norm(cross(f, [0, 1, 0])); return [r, cross(r, f), f]; }
 
-  draw() {
-    const { gl, canvas, sky, time: t } = this, W = canvas.width, H = canvas.height;
-    const cam = this.shot.camera(this.aspect, this.progress), still = this.options.still ? 0 : 1;
+  draw(dt = 0) {
+    const { gl, canvas, sky, time: t, kit } = this, W = canvas.width, H = canvas.height, still = this.options.still ? 0 : 1;
+    const query = this.ask(), trip = kit?.voyage.camera(this.aspect, this.look, dt), cam = trip ?? this.shot.camera(this.aspect, this.progress);
+    this.tan = trip ? Math.tan(trip.fov * TURN / 2) : TAN; this.stats.calls = this.stats.triangles = this.stats.points = 0;
     // A hand-held camera: it follows the pointer a little and breathes with the swell.
     const [r0] = this.axes(cam), sway = 1 + this.progress * 5;
-    this.eye = add(add(cam.eye, scale(r0, this.look[0] * 0.34 * sway)), [0, (this.look[1] * 0.10 + 0.018 * Math.sin(t * 0.8) * still) * sway, 0]);
-    const view = { eye: this.eye, target: add(cam.target, scale(r0, -this.look[0] * 0.10)) };
+    this.eye = trip ? trip.eye : add(add(cam.eye, scale(r0, this.look[0] * 0.34 * sway)), [0, (this.look[1] * 0.10 + 0.018 * Math.sin(t * 0.8) * still) * sway, 0]);
+    const view = { eye: this.eye, target: trip ? trip.target : add(cam.target, scale(r0, -this.look[0] * 0.10)) };
     this.basis = this.axes(view);
-    this.vp = multiply(perspective((FOV * Math.PI) / 180, this.aspect, 0.4, 900), lookAt(view.eye, view.target));
+    this.vp = multiply(perspective(trip?.fov ? trip.fov * TURN : FOV * TURN, this.aspect, 0.4, 900), lookAt(view.eye, view.target));
 
     for (const b of [...this.near, ...this.far]) {
+      if (kit) { b.m = model([b.at[0], b.y ?? 0, b.at[1]], b.size, b.yaw, b.roll ?? 0, b.pitch ?? 0); continue; }
       const swell = (k: number) => Math.sin(t * k + b.seed * 41) * still, big = 0.45 + this.wind * 0.8;
       b.m = model([b.at[0], 0.045 * swell(0.95) * big, b.at[1]], b.size, b.yaw + 0.012 * swell(0.31), 0.030 * swell(0.72) * big, 0.018 * Math.sin(t * 1.1 + b.seed * 17) * still * big);
     }
@@ -268,71 +387,95 @@ export class Sea {
 
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mirror.fbo); gl.viewport(0, 0, this.mirror.w, this.mirror.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.things(multiply(this.vp, FLIP), [this.eye[0], -this.eye[1], this.eye[2]]);
+    const real = (kit && this.sailing) || this.plain;
+    this.things(real, multiply(this.vp, FLIP), [this.eye[0], -this.eye[1], this.eye[2]], 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT);
 
-    const { p, u } = this.programs.sea, night = sky.stars > 0 && this.shot.moon && sky.height > 9 ? this.shot.moon(this.aspect) : null, [across, up] = night ?? [this.shot.sun(this.aspect), sky.height * (this.shot.sink?.(this.aspect) ?? 1)];
-    const a = (across * Math.PI) / 180, h = (up * Math.PI) / 180, sun: V3 = [Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)];
-    gl.useProgram(p); gl.bindVertexArray(this.empty); gl.disable(gl.DEPTH_TEST);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mirror.colour); gl.uniform1i(u.mirror, 1);
-    gl.uniform3fv(u.eye, this.eye); ['right', 'up', 'ahead'].forEach((n, i) => gl.uniform3fv(u[n], this.basis[i])); gl.uniform2f(u.lens, TAN * this.aspect, TAN); gl.uniform2f(u.size, W, H); gl.uniformMatrix4fv(u.vp, false, this.vp);
-    for (const n of ['low', 'high', 'near', 'deep', 'glow'] as const) gl.uniform3fv(u[n], sky[n]);
-    gl.uniform3fv(u.sun, sun);
-    const more = { disc: sky.disc, stars: sky.stars, lamp: sky.lamp, t, wind: this.wind, cover: this.cover, phase: moonPhase(), haze: this.haze, calm: this.shot.calm(this.aspect) * (1 - this.progress * 0.6), drift: 0 };
-    for (const [n, v] of Object.entries(more)) gl.uniform1f(u[n], v);
-    gl.uniform1i(u.hullCount, this.near.length); gl.uniform4fv(u.hulls, this.near.flatMap((b) => [b.at[0], b.at[1], b.size, 0])); gl.uniform2fv(u.turns, this.near.flatMap((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]));
-    gl.uniform4fv(u.rings, Array.from({ length: 6 }, (_, i) => this.rings[i]).flatMap((q) => (q ? [q.x, q.z, q.age, q.force] : [0, 0, 0, 0])));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    gl.enable(gl.DEPTH_TEST);
-    this.things(this.vp, this.eye);
+    // Left of the split the scene as it is, right of it the same scene with the working shown.
+    const cut = this.xray && kit ? Math.round(clamp(this.split) * W) : W;
+    if (cut < W) gl.enable(gl.SCISSOR_TEST);
+    for (const [set, from, to] of [[real, 0, cut], [this.xray!, cut, W]] as const) {
+      if (to <= from) continue;
+      if (cut < W) gl.scissor(from, 0, to - from, H);
+      this.water(set);
+      this.things(set, this.vp, this.eye, kit ? 9 : 0);
+    }
     const show = clamp((this.progress - 0.42) * 2);
     if (this.lights.count && this.lights.vao && show > 0) {
-      const { p, u } = this.programs.light; gl.useProgram(p); gl.bindVertexArray(this.lights.vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      const { p, u } = this.more.light; gl.useProgram(p); gl.bindVertexArray(this.lights.vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       gl.uniformMatrix4fv(u.vp, false, this.vp); gl.uniform3fv(u.eye, this.eye); gl.uniform1f(u.t, t); gl.uniform1f(u.show, show); gl.uniform1f(u.px, H / TAN / 2); gl.uniform1f(u.stars, Math.max(sky.stars, sky.lamp * 0.9));
       gl.uniform3fv(u.pal, CROWD); gl.drawArrays(gl.POINTS, 0, this.lights.count); gl.depthMask(true); gl.disable(gl.BLEND);
     }
+    if (kit) { gl.disable(gl.SCISSOR_TEST); kit.spray.draw(this.vp, H / this.tan / 2, sky.low.map((v) => mix(1, v, 0.45) * (1 - sky.stars * 0.6)) as V3); this.stats.points = kit.spray.count; this.stats.calls++; }
+    if (kit && this.show) for (const i of this.insets) this.picture(this.show, i, kit);
+    if (query) gl.endQuery(this.timer!.ext.TIME_ELAPSED_EXT);
   }
+
+  /** Sky and water, over the whole screen. */
+  private water({ sea: { p, u } }: Trio) {
+    const { gl, sky, time: t, kit } = this, night = sky.stars > 0 && this.shot.moon && sky.height > 9 ? this.shot.moon(this.aspect) : null, [across, up] = night ?? [this.shot.sun(this.aspect), sky.height * (this.shot.sink?.(this.aspect) ?? 1)];
+    const a = across * TURN, h = up * TURN, sun: V3 = [Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)];
+    gl.useProgram(p); gl.bindVertexArray(this.empty);
+    // Under sail the water writes its own depth, so a wave can hide a hull behind it.
+    if (kit) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); } else gl.disable(gl.DEPTH_TEST);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mirror.colour); gl.uniform1i(u.mirror, 1);
+    gl.uniform3fv(u.eye, this.eye); ['right', 'up', 'ahead'].forEach((n, i) => gl.uniform3fv(u[n], this.basis[i])); gl.uniform2f(u.lens, this.tan * this.aspect, this.tan); gl.uniform2f(u.size, this.canvas.width, this.canvas.height); gl.uniformMatrix4fv(u.vp, false, this.vp);
+    for (const n of ['low', 'high', 'near', 'deep', 'glow'] as const) gl.uniform3fv(u[n], sky[n]);
+    gl.uniform3fv(u.sun, sun);
+    const calm = this.shot.calm(this.aspect) * (1 - this.progress * 0.6) * (1 - (kit?.voyage.aboard ?? 0) * 0.75);
+    const more = { disc: sky.disc, stars: sky.stars, lamp: sky.lamp, t, wind: this.wind, cover: this.cover, phase: moonPhase(), haze: this.haze, calm, drift: 0 };
+    for (const [n, v] of Object.entries(more)) gl.uniform1f(u[n], v);
+    if (kit) {
+      const { ripples } = kit; gl.uniform1f(u.swell, kit.voyage.swell); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ripples?.texture ?? null); gl.uniform1i(u.ripples, 3); gl.uniform3f(u.pool, ...(ripples?.centre ?? [1e5, 1e5]) as [number, number], 84);
+    }
+    gl.uniform1i(u.hullCount, this.near.length); gl.uniform4fv(u.hulls, this.near.flatMap((b) => [b.at[0], b.at[1], b.size, 0])); gl.uniform2fv(u.turns, this.near.flatMap((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]));
+    gl.uniform4fv(u.rings, Array.from({ length: 6 }, (_, i) => this.rings[i]).flatMap((q) => (q ? [q.x, q.z, q.age, q.force] : [0, 0, 0, 0])));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); this.count(1);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+  }
+  private count(triangles: number) { this.stats.calls++; this.stats.triangles += triangles; }
 
   private get haze() { return mix(0.0026, 0.0010, this.progress) * (1 + this.cover * 0.5); }
 
   /** Name, boats and sails, for one camera. */
-  private things(vp: Mat, eye: V3) {
-    const { gl, sky, time: t } = this, { name, rig, sail } = this.programs;
+  private things({ rig, sail }: Trio, vp: Mat, eye: V3, dive: number) {
+    const { gl, sky, time: t } = this, { name } = this.more, xray = rig === this.xray?.rig;
     if (this.name && this.progress < 0.7) {
       const { p, u } = name; gl.useProgram(p); gl.bindVertexArray(this.grids[1].vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.name.texture); gl.uniform1i(u.letters, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.corner, this.name.corners);
-      gl.uniform3fv(u.ink, (sky.ink.match(/\w\w/g) ?? []).map((c) => parseInt(c, 16) / 255)); gl.uniform1f(u.show, 1 - clamp((this.progress - 0.08) * 5)); gl.uniform3fv(u.eye, eye);
-      gl.drawElements(gl.TRIANGLES, this.grids[1].count, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.uniform3fv(u.ink, ((xray ? '#7fd8ff' : sky.ink).match(/\w\w/g) ?? []).map((c) => parseInt(c, 16) / 255)); gl.uniform1f(u.show, 1 - clamp((this.progress - 0.08) * 5)); gl.uniform3fv(u.eye, eye);
+      gl.drawElements(gl.TRIANGLES, this.grids[1].count, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.disable(gl.BLEND); this.count(this.grids[1].count / 3);
     }
     const light = (u: Program['u']) => {
-      gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.low, sky.low); gl.uniform1f(u.haze, this.haze); gl.uniform1f(u.t, t); gl.uniform1f(u.lamp, sky.lamp);
+      gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.low, sky.low); gl.uniform1f(u.haze, this.haze); gl.uniform1f(u.t, t); gl.uniform1f(u.lamp, sky.lamp); gl.uniform1f(u.dive, dive);
       for (const n of ['ambient', 'key', 'through', 'from'] as const) if (u[n]) gl.uniform3fv(u[n], sky[n]);
     };
     const all = [...this.far, ...this.near], detail = (b: Afloat) => (b.cloth ? 0 : 1);
     gl.useProgram(rig.p); light(rig.u);
     for (const b of all) {
-      const mesh = this.rigs[detail(b)]; gl.bindVertexArray(mesh.vao); gl.uniformMatrix4fv(rig.u.model, false, b.m); gl.uniform3fv(rig.u.trim, b.trim.flatMap(linear)); gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      const mesh = this.rigs[detail(b)]; gl.bindVertexArray(mesh.vao); gl.uniformMatrix4fv(rig.u.model, false, b.m); gl.uniform3fv(rig.u.trim, b.trim.flatMap(linear)); gl.uniform1f(rig.u.boom, b.boom ?? 0); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); this.count(mesh.count / 3);
     }
     gl.useProgram(sail.p); light(sail.u); gl.uniform3fv(sail.u.corner, SAIL.flat()); gl.uniform2fv(sail.u.span, SAIL_SPAN); gl.uniform1f(sail.u.wind, this.wind); gl.uniform1i(sail.u.sheet, 2); gl.uniform1f(sail.u.stitches, 0);
+    if (xray) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     for (const b of all) {
       const mesh = this.grids[detail(b)], sum = b.stripes.reduce((n, s) => n + s[1], 0), cols: number[] = [], stops: number[] = []; let at = 0;
       for (const [c, w] of b.stripes) { stops.push(at / sum); at += w; cols.push(...linear(c)); }
       for (const c of b.points ?? []) cols.push(...linear(c));
       while (cols.length < 36) cols.push(0); while (stops.length < 12) stops.push(2);
       if (b.sheet) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, b.sheet); }
-      gl.uniform1f(sail.u.simulated, b.cloth ? 1 : 0); gl.uniform1f(sail.u.seed, b.seed); gl.uniform1i(sail.u.kind, b.points || b.kind !== 1 ? b.kind : 0); gl.uniform1i(sail.u.count, b.stripes.length);
+      gl.uniform1f(sail.u.simulated, b.cloth ? 1 : 0); gl.uniform1f(sail.u.seed, b.seed); gl.uniform1f(sail.u.boom, b.boom ?? 0); gl.uniform1f(sail.u.turned, 1 - (b.belly ?? 1)); gl.uniform1i(sail.u.kind, b.points || b.kind !== 1 ? b.kind : 0); gl.uniform1i(sail.u.count, b.stripes.length);
       gl.uniform3fv(sail.u.cols, cols); gl.uniform1fv(sail.u.stops, stops); gl.uniformMatrix4fv(sail.u.model, false, b.m);
-      gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0); this.count(mesh.count / 3);
     }
+    if (xray) gl.disable(gl.BLEND);
   }
 
   // ---------- Pointing at things ----------
 
-  private ray(x: number, y: number) { const [r, u, f] = this.basis; return { eye: this.eye, dir: norm(add(add(f, scale(r, x * TAN * this.aspect)), scale(u, y * TAN))) }; }
+  private ray(x: number, y: number) { const [r, u, f] = this.basis; return { eye: this.eye, dir: norm(add(add(f, scale(r, x * this.tan * this.aspect)), scale(u, y * this.tan))) }; }
   /** The nearest simulated sail under the pointer, and where on it. */
   private hit(x: number, y: number) {
-    if (this.progress > 0.35) return null;
+    if (this.progress > 0.35 || this.kit) return null;
     const { eye, dir } = this.ray(x, y), [bl, br, tr, tl] = SAIL, flat = norm(cross(sub(br, bl), sub(tl, bl)));
     for (const boat of [...this.near].reverse()) {
       const e = unmodel(boat.m, eye, true), d = unmodel(boat.m, dir, false), k = dot(sub(bl, e), flat) / dot(d, flat);
@@ -349,17 +492,23 @@ export class Sea {
 
   // ---------- WebGL helpers ----------
 
-  private build(vertex: string, fragment: string): Program {
-    const gl = this.gl, p = gl.createProgram(), u: Program['u'] = {};
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const s = gl.createShader(kind)!; gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'program');
+  /** Starts a program without waiting for it. `defs` switch parts of the shader on. */
+  private begin(vertex: string, fragment: string, defs: string[] = []): Made {
+    const gl = this.gl, p = gl.createProgram(), shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([kind, source]) => {
+      const s = gl.createShader(kind)!; gl.shaderSource(s, source.replace('\n', `\n${defs.map((d) => `#define ${d}\n`).join('')}`)); gl.compileShader(s); gl.attachShader(p, s); return s;
+    });
+    gl.linkProgram(p); return { p, shaders };
+  }
+  private finish({ p, shaders }: Made): Program {
+    const gl = this.gl, u: Program['u'] = {};
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(shaders.map((s) => gl.getShaderInfoLog(s)).find(Boolean) || gl.getProgramInfoLog(p) || 'program');
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i)!.name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n)!; }
     return { p, u };
   }
+  private build(vertex: string, fragment: string, defs?: string[]) { return this.finish(this.begin(vertex, fragment, defs)); }
+  private starts(defs: string[] = []) { return [this.begin(code.SEA_V, code.SEA_F(), defs), this.begin(code.RIG_V, code.RIG_F, defs), this.begin(code.SAIL_V, code.SAIL_F, defs)]; }
+  private finishAll(made: Made[]): Trio { const [sea, rig, sail] = made.map((m) => this.finish(m)); return { sea, rig, sail }; }
+  private trio() { return this.finishAll(this.starts()); }
   private mesh(data: Float32Array) { const gl = this.gl, vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data as Float32Array<ArrayBuffer>, gl.STATIC_DRAW); return vao; }
   private filter(min: number) {
     const gl = this.gl;

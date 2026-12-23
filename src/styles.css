@@ -79,6 +79,9 @@ main:focus { outline: none; }
 .btn:is(a):active { transform: scale(0.97); }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .job .btn.primary:hover { background: var(--p); border-color: var(--p); }
+/* Only there when the sea is alive. Its place is kept, so nothing moves. */
+.btn.helm { background: #fff; border-color: #fff; color: var(--navy); padding-left: 1rem; visibility: hidden; opacity: 0; transition: opacity 500ms, visibility 500ms, transform 300ms var(--ease); }
+.btn.helm[data-on] { visibility: visible; opacity: 1; }
 .btn.sun { background: var(--sun); border-color: var(--sun); color: var(--navy); }
 :is(.cover, .voyage) .btn:is(a):hover { background: #fff; border-color: #fff; color: var(--navy); }
 .on { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #16b364; }

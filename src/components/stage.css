@@ -1,0 +1,122 @@
+/* Instruments over the water. The page behind them fades out and comes back when you leave. */
+#root > * { transition: opacity 450ms; }
+[data-stage] #root > *:not(main), [data-stage] main > *:not(.sea) { opacity: 0; pointer-events: none; }
+[data-stage] #root > .site-header { opacity: 0; }
+[data-stage] { overflow: hidden; }
+.stage { --glass: rgb(3 14 48 / 0.74); position: fixed; z-index: 50; inset: 0; overflow: hidden; color: #fff; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.stage:active { cursor: grabbing; }
+.stage:focus { outline: none; }
+.stage :is(button, a, .split) { cursor: pointer; }
+.stage kbd { display: inline-grid; place-items: center; min-width: 1.6em; padding: 0.1em 0.4em; border-radius: 0.35em; background: rgb(255 255 255 / 0.18); font: 600 0.85em/1.4 var(--sans); }
+
+.stage-top { position: absolute; inset: 0.9rem calc(var(--gutter) - 0.35rem) auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; pointer-events: none; }
+.stage-top div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.pill { min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; border-radius: 99px; background: var(--glass); color: #fff; font-weight: 640; white-space: nowrap; pointer-events: auto; transition: background-color 200ms, color 200ms; }
+.pill:hover { background: rgb(3 14 48 / 0.94); }
+.pill[aria-pressed='true'] { background: #fff; color: var(--navy); }
+
+/* A flag over each project's boat */
+.flag { --p: #ff5a67; position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 0.6em; padding: 0.5rem 0.95rem; border: 0; border-radius: 99px; background: #fff; color: var(--navy); font-weight: 680; white-space: nowrap; will-change: transform; }
+.flag::before { content: ''; align-self: center; width: 0.7rem; height: 0.7rem; margin-right: -0.1em; border-radius: 50%; background: var(--p); }
+.flag::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 1.6rem; background: #fff; }
+.flag span:last-child { font-variant-numeric: tabular-nums; font-weight: 520; color: #4b578a; }
+.flag[data-side='left']::after, .flag[data-side='right']::after { top: 50%; width: 0.55rem; height: 0.55rem; background: none; border: solid #fff; border-width: 3px 3px 0 0; }
+.flag[data-side='left']::after { left: -0.5rem; transform: translateY(-50%) rotate(-135deg); }
+.flag[data-side='right']::after { left: auto; right: -0.5rem; transform: translateY(-50%) rotate(45deg); }
+.flag[data-goal] { background: var(--sun); }
+.flag[data-goal]::after { background-color: var(--sun); }
+.flag[data-goal][data-side]:not([data-side=''])::after { background: none; border-color: var(--sun); }
+.flag[data-goal] span:last-child { color: var(--navy); }
+.stage [data-project='personal-password'] { --p: #00a868; }
+.stage [data-project='lot-selector'] { --p: #2f74ff; }
+.stage [data-project='drrmo-eams'] { --p: #ff4757; }
+
+/* Speed on the left, wind on the right */
+.log { position: absolute; left: var(--gutter); bottom: clamp(1.2rem, 4svh, 2.6rem); pointer-events: none; text-shadow: 0 1px 14px rgb(3 14 48 / 0.65), 0 0 3px rgb(3 14 48 / 0.45); }
+.log b { font: 700 clamp(4rem, 8vw, 7.5rem)/0.8 var(--display); letter-spacing: -0.055em; font-variant-numeric: tabular-nums; }
+.log p:first-child span { font-size: 1.25rem; }
+.log .way { margin-top: 0.7rem; font: 640 1.45rem/1.2 var(--display); letter-spacing: -0.02em; }
+.log .who { min-height: 1.6em; }
+.log button { margin-left: 0.7rem; padding: 0.25rem 0.7rem; border: 0; border-radius: 99px; background: var(--glass); pointer-events: auto; font-weight: 620; }
+.dial { position: absolute; right: var(--gutter); bottom: clamp(1.2rem, 4svh, 2.6rem); width: clamp(8.5rem, 15vw, 13rem); pointer-events: none; }
+.dial .face { fill: var(--glass); }
+.dial .ring { fill: none; stroke: rgb(255 255 255 / 0.2); }
+.dial .curve { fill: rgb(127 216 255 / 0.22); stroke: #7fd8ff; stroke-width: 1.5; stroke-linejoin: round; }
+.dial .gust { fill: #fff; }
+.dial .hull { fill: #fff; }
+.dial .dot { fill: var(--sun); stroke: var(--navy); stroke-width: 1.5; }
+.dial .pin { fill: var(--p); stroke: #fff; stroke-width: 1.5; }
+.dial text { fill: #fff; font: 680 11px/1 var(--sans); }
+.hint { position: absolute; left: 50%; bottom: clamp(1.2rem, 4svh, 2.6rem); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: 0.55rem 1.1rem; border-radius: 99px; background: var(--glass); pointer-events: none; transition: opacity 500ms; animation: arrive 600ms 2.4s both; }
+.hint[data-off] { opacity: 0; animation: none; }
+.hint .touch { display: none; }
+
+/* Alongside a project */
+.pier { position: absolute; left: 50%; bottom: clamp(5.5rem, 14svh, 9rem); translate: -50% 0; width: min(33rem, calc(100vw - 2 * var(--gutter))); }
+.pier > div { padding: 1.5rem 1.7rem 1.6rem; border-radius: 1.25rem; border-top: 8px solid var(--p); background: #fff; color: var(--navy); box-shadow: 0 1rem 3rem rgb(3 14 48 / 0.35); cursor: auto; animation: arrive 500ms var(--ease) both; }
+.pier h2 { font-size: 2.3rem; }
+.pier p { margin: 0.7rem 0 1.1rem; font-weight: 440; line-height: 1.5; }
+.pier .btn.primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+@keyframes arrive { from { opacity: 0; transform: translateY(1rem); } }
+
+/* The lid off */
+.split { position: absolute; z-index: 1; top: 0; bottom: 0; width: 2.75rem; margin-left: -1.375rem; touch-action: none; }
+.stage .split { cursor: ew-resize; }
+.split::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: #fff; }
+.split i { position: absolute; left: 0; top: 50%; width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; border-radius: 50%; background: #fff; }
+.split i::before, .split i::after { content: ''; position: absolute; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--navy); border-width: 2.5px 2.5px 0 0; }
+.split i::before { left: 0.75rem; transform: translateY(-50%) rotate(-135deg); }
+.split i::after { right: 0.75rem; transform: translateY(-50%) rotate(45deg); }
+.split:focus-visible { outline-offset: -4px; }
+.forces { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.forces line { stroke: var(--f); stroke-width: 3; }
+.forces path { fill: var(--f); }
+.forces text { fill: #fff; font: 660 0.95rem/1 var(--sans); paint-order: stroke; stroke: #050b20; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.forces .wind { --f: #fff; } .forces .lift { --f: #7fd8ff; } .forces .drag { --f: #ff8277; } .forces .drive { --f: var(--sun); }
+.engine { position: absolute; z-index: 2; left: calc(var(--gutter) - 0.35rem); top: 4.4rem; width: 20.5rem; padding: 0.5rem 1.1rem 0.9rem; border-radius: 1.1rem; background: rgb(3 10 34 / 0.86); font-size: 0.95rem; line-height: 1.4; cursor: auto; user-select: text; -webkit-user-select: text; }
+.engine[data-tab='code'] { width: min(41rem, 46vw); }
+.tabs { display: flex; gap: 1.2rem; margin-bottom: 0.7rem; }
+.tabs button { padding: 0.55rem 0; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 640; opacity: 0.75; }
+.tabs button[aria-selected='true'] { border-color: var(--sun); opacity: 1; }
+.engine canvas { width: 100%; height: 2.75rem; margin-bottom: 0.7rem; }
+.engine dl { font-weight: 460; }
+.engine dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.16rem 0; }
+.engine dt { color: #b9c6ea; }
+.engine dd { font-weight: 620; text-align: right; font-variant-numeric: tabular-nums; }
+/* The pictures themselves are drawn by the scene, straight from its own textures. */
+.insets { position: absolute; left: 50%; bottom: clamp(1.2rem, 4svh, 2.6rem); translate: -50% 0; display: flex; gap: 0.6rem; pointer-events: none; font-weight: 440; font-size: 0.86rem; line-height: 1.35; }
+.insets li { width: 9.2rem; border-radius: 0 0 0.7rem 0.7rem; background: linear-gradient(transparent 5.8rem, rgb(3 10 34 / 0.86) 0); }
+.insets div { height: 5.8rem; border: 2px solid rgb(3 10 34 / 0.86); }
+.insets p { padding: 0.45rem 0.7rem 0.6rem; }
+.insets b { display: block; }
+.code > div { position: relative; height: min(27rem, calc(100svh - 27.5rem)); min-height: 8rem; overflow: auto; border-radius: 0.6rem; background: #050b20; }
+.code :is(pre, textarea) { display: block; margin: 0; padding: 0.9rem 1rem; border: 0; font: 480 0.84rem/1.6 var(--mono); letter-spacing: 0; white-space: pre; tab-size: 2; }
+.code pre { width: max-content; min-width: 100%; color: #e8edfb; }
+.code textarea { position: absolute; inset: 0; width: 100%; min-width: 48rem; height: 100%; min-height: 48rem; resize: none; overflow: hidden; background: none; color: transparent; caret-color: #fff; outline-offset: -3px; }
+.code .c { color: #93a3cf; } .code .k { color: #7fd8ff; } .code .n { color: var(--sun); }
+.code p { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.6rem; margin-top: 0.6rem; white-space: pre-line; font-weight: 520; }
+.code p button { flex: none; padding: 0.35rem 0.9rem; border: 0; border-radius: 99px; background: #fff; color: var(--navy); font-weight: 640; }
+
+@media (hover: none), (max-width: 47.99rem) { .hint .keys { display: none; } .hint .touch { display: inline; } }
+@media (max-width: 75rem) { .hint { bottom: auto; top: 4.6rem; } }
+@media (max-width: 47.99rem) {
+  .stage-top { inset-inline: 0.75rem; }
+  .pill { padding-inline: 0.8rem; font-size: 0.95rem; }
+  .stage-top kbd { display: none; }
+  .flag { font-size: 0.95rem; padding: 0.4rem 0.8rem; }
+  .log .who { max-width: 52vw; font-size: 0.95rem; line-height: 1.35; }
+  .log button { display: block; margin: 0.4rem 0 0; }
+  .flag:not([data-goal]) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hint { top: 7.6rem; }
+  .pier { bottom: 1rem; }
+  .pier > div { padding: 1.2rem 1.3rem 1.3rem; }
+  .stage:has(.pier > div) :is(.log, .dial) { display: none; }
+  .pier h2 { font-size: 1.8rem; }
+  .engine { left: 0.75rem; right: 0.75rem; top: 7.2rem; width: auto; padding-bottom: 0.6rem; font-size: 0.9rem; }
+  .tabs button:last-child { display: none; }
+  .engine canvas { height: 1.8rem; }
+}
+/* Alongside a project its card takes this place. */
+.stage:has(.pier > div) .insets { display: none; }
+@media (max-width: 70rem), (max-height: 40rem) { .insets { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hint, .pier > div { animation: none; } }

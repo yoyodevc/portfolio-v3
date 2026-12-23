@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Arrow from '../components/Arrow.tsx';
 import Cloth from '../components/Cloth.tsx';
 import HowIWork from '../components/HowIWork.tsx';
@@ -111,12 +111,26 @@ function Thing({ s }: { s: Small }) {
 }
 
 const end = { shot: 'harbour', over: '#contact' } as const;
+// Sailing is its own download, for those who want it.
+const load = () => import('../components/Stage.tsx');
+const Stage = lazy(load);
+const Vinta = () => (
+  <svg viewBox="0 0 26 24" width="26" height="24" aria-hidden="true"><path d="M5 3l4.3-.7V17H5z" fill="#e3122d" /><path d="M9.3 2.3l4.2-.6V17H9.3z" fill="#ffc20e" /><path d="M13.5 1.7l4-.6V17h-4z" fill="#009a5b" /><path d="M17.5 1.1L22 .5V17h-4.5z" fill="#0b4fc4" /><path d="M1 17.5c3 1.300 21 1.300 24 0-1 3.600-3.500 5.500-7 5.500H8c-3.500 0-6-1.900-7-5.500z" fill="currentColor" /></svg>
+);
 
 export default function Home() {
-  const sea = useRef<SeaHandle>(null);
+  const sea = useRef<SeaHandle>(null), [live, setLive] = useState(false), [stage, setStage] = useState<'sail' | 'engine' | null>(null);
+  // "/#sail" and "/#engine" go straight there, so the trip can be shared as a link.
+  useEffect(() => {
+    if (!live) { setStage(null); return; }
+    const ask = () => { const h = location.hash.slice(1); setStage(h === 'sail' || h === 'engine' ? h : null); };
+    ask(); addEventListener('hashchange', ask); return () => removeEventListener('hashchange', ask);
+  }, [live]);
+  const leave = () => { history.replaceState(null, '', location.pathname + location.search); setStage(null); };
   return (
     <>
-      <SeaView shot="home" over=".voyage" end={end} heading="#name" handle={sea} />
+      <SeaView shot="home" over=".voyage" end={end} heading="#name" handle={sea} onLive={setLive} />
+      {stage && sea.current?.view() && <Suspense><Stage sea={sea.current.view()!} inside={stage === 'engine'} onLeave={leave} /></Suspense>}
 
       {/* Two screens over the same water: the name, then the fleet from above. */}
       <div className="voyage">
@@ -130,6 +144,7 @@ export default function Home() {
               {isTodo(site.email)
                 ? <span className="btn">Email me <Txt text={site.email} /></span>
                 : <a className="btn" href={`mailto:${site.email}`}><span>Email me</span></a>}
+              <a className="btn helm" href="#sail" data-on={live || undefined} onPointerEnter={() => { void load(); void sea.current?.view()?.warm('sailing'); }}><Vinta /> <span>Sail this boat</span></a>
             </p>
           </div>
           <SkyCard sea={sea} />
