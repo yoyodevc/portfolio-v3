@@ -375,11 +375,13 @@ export class Sea {
   };
   /** Nobody can see the scene yet. So no pictures, only the sky, four strips at a time, and then a few to get going. */
   private behind() {
-    if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.play(); }
+    if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.soon(); }
     // The card finishes a program when it first draws with it. One kind of thing for each picture keeps those stops short.
     this.only = this.drawn < 4 ? this.drawn : -1; this.draw(); this.only = -1; this.drawn++;
-    if (this.drawn < 7) this.play(); else this.options.onProgress?.(1);
+    if (this.drawn < 7) this.soon(); else this.options.onProgress?.(1);
   }
+  /** Doesn't wait for the screen, which can be slow: a phone that saves power, or a window behind another one. */
+  private soon() { this.frame = -1; setTimeout(() => { this.frame = 0; if (this.options.covered && this.watchers.length) this.behind(); else this.play(); }, 6); }
   private drawn = 0;
   /** Draw only the water (0), the island (1), the hulls (2) or the sails (3). -1 is everything. */
   private only = -1;
