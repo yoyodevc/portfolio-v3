@@ -75,7 +75,9 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
       if (gone || !canvas.current) return;
       let view: Sea;
       const stopped = () => { sea.current = null; root.removeAttribute('data-name'); root.style.removeProperty('--sky-ink'); setLive(false); };
-      try { view = new Sea(canvas.current, { shot, hour: want.current.hour, still, force, onStop: stopped }); } catch { return; }
+      try { view = await Sea.open(canvas.current, { shot, hour: want.current.hour, still, force, onStop: stopped }); } catch { return; }
+      if (gone) { view.dispose(); return; }
+      if (want.current.hour !== undefined) view.setHour(want.current.hour, true);
       sea.current = view;
       if (force) (window as unknown as { __sea: Sea }).__sea = view; // for the tests
       if (want.current.weather) view.setWeather(...want.current.weather);

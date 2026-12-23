@@ -1,6 +1,7 @@
 // Great Santa Cruz Island, off Zamboanga City, at its real size. The waterline and the height of the
 // trees were measured from space (see coast.ts); the rest is worked out here: a beach, a reef that
 // drops off, a tree for every tree-sized gap, a village at the lagoon and a few cottages on the sand.
+import type { Parts } from './parts.ts';
 import { AREA, CANOPY, CELL, COAST, VILLAGE } from './coast.ts';
 import { add, clamp, cross, mix, mix3, norm, random, scale, smooth, sub, type V2, type V3 } from './math.ts';
 
@@ -59,21 +60,21 @@ export function canopy(x: number, z: number): number {
 
 const color = (h: string): V3 => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as V3;
 /** Nine numbers for each corner: place, normal and colour. A colour of -1 is ground: the shader puts it at its height, plus the y given here. */
-export function buildLand(): { at: Float32Array; order: Uint32Array } {
+export function* buildLand(): Parts<{ at: Float32Array; order: Uint32Array }> {
   const at: number[] = [], order: number[] = [], put = (...v: number[]) => at.push(...v) / 9 - 1;
   // Fine cells along the beach, coarse ones behind it, where only tree tops show.
   const m = survey(), [w, h] = MAP;
-  const sheet = (cell: number, wanted: (s: number) => boolean, lift: (x: number, z: number) => number) => {
+  const sheet = function* (cell: number, wanted: (s: number) => boolean, lift: (x: number, z: number) => number): Parts<void> {
     const known = new Map<number, number>(), across = Math.ceil(AREA[2] / cell) + 1;
     const corner = (i: number, j: number) => { const key = j * across + i; let n = known.get(key); if (n === undefined) { const x = AREA[0] + i * cell, z = AREA[1] + j * cell; n = put(x, lift(x, z), z, 0, 1, 0, -1, -1, -1); known.set(key, n); } return n; };
-    for (let j = 0; j < AREA[3] / cell; j++) for (let i = 0; i < AREA[2] / cell; i++) {
+    for (let j = 0; j < AREA[3] / cell; j++, yield) for (let i = 0; i < AREA[2] / cell; i++) {
       const s = m[Math.min(Math.floor(((j + 0.5) * cell) / STEP), h - 1) * w + Math.min(Math.floor(((i + 0.5) * cell) / STEP), w - 1)];
       if (wanted(s)) { const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1); order.push(a, c, b, b, c, d); }
     }
   };
-  sheet(4, (s) => s > -12 && s < 44, () => 0);
+  yield* sheet(4, (s) => s > -12 && s < 44, () => 0);
   const next = random(5);
-  sheet(16, (s) => s > 30, (x, z) => { const s = inland(x, z), high = canopy(x, z); return s < 58 ? -0.4 : clamp((s - 58) / 20) * high * (0.75 + 0.35 * next()); });
+  yield* sheet(16, (s) => s > 30, (x, z) => { const s = inland(x, z), high = canopy(x, z); return s < 58 ? -0.4 : clamp((s - 58) / 20) * high * (0.75 + 0.35 * next()); });
 
   const quad = (c: V3, a: V3, b: V3, d: V3, e: V3) => { const n = norm(cross(sub(b, a), sub(d, a))), [p, q, r, s] = [a, b, d, e].map((v) => put(...v, ...n, ...c)); order.push(p, q, r, r, q, s); };
   /** A box with a gable roof, turned by `yaw`. The roof and the posts can be left out. */
@@ -174,14 +175,14 @@ export function drawLeaves(size = 512): HTMLCanvasElement {
 export type Grove = { mid: V2; first: number; many: number; kind: number };
 export const EACH = 8, BLOCK = 80;
 /** Plants the outer forest: bushes along the sand, then palms and broad trees as high as they were measured. */
-export function plant(share = 1): { each: Float32Array; groves: Grove[] } {
+export function* plant(share = 1): Parts<{ each: Float32Array; groves: Grove[] }> {
   const next = random(21), blocks = new Map<string, { mid: V2; kind: number; each: number[] }>();
   const put = (kind: number, x: number, z: number, high: number, wide: number) => {
     const i = Math.floor(x / BLOCK), j = Math.floor(z / BLOCK), key = `${i},${j},${kind}`; let b = blocks.get(key); if (!b) blocks.set(key, (b = { mid: [(i + 0.5) * BLOCK, (j + 0.5) * BLOCK], kind, each: [] }));
     b.each.push(x, ground(x, z) - 0.15, z, high, next() * 6.28, next(), wide, kind);
   };
   const m = survey(), [w, h] = MAP, free = (x: number, z: number, room: number) => cottages.every(([a, b]) => Math.abs(a - x) > room || Math.abs(b - z) > room);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  for (let j = 0; j < h; j++, yield) for (let i = 0; i < w; i++) {
     const s0 = m[j * w + i]; if (s0 < 6 || s0 > 64) continue;
     const spot = (): [number, number, number] => { const x = AREA[0] + (i + next()) * STEP, z = AREA[1] + (j + next()) * STEP; return [x, z, inland(x, z)]; };
     for (let n = 0; n < 5 * share; n++) { const [x, z, s] = spot(), high = canopy(x, z); if (s > 14.5 && s < 25 && high > 1.2 && free(x, z, 4.5)) put(0, x, z, 1.1 + next() * 1.5 + clamp((s - 15) / 8) * 1.8, 1.5 + next() * 0.5); }

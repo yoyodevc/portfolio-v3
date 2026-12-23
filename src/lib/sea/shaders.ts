@@ -1,4 +1,5 @@
 import { COLS, ROWS } from './cloth.ts';
+import { DRIFT, BEND, ROOF } from './clouds.ts';
 import { LONG, MIDDLE, WAVES } from './waves.ts';
 
 // Everything that runs on the graphics card. Almost nothing is downloaded: the sky, the water, the
@@ -24,23 +25,31 @@ uniform vec3 eye, right, up, ahead; uniform vec2 lens; uniform mat4 vp; uniform 
 uniform vec3 low, high, near, deep, glow, sun; uniform float disc, stars, lamp, t, wind, cover, phase, haze, calm, drift;
 uniform sampler2D reef; uniform float ashore; uniform vec4 hulls[8]; uniform vec2 turns[8]; uniform int hullCount; uniform vec4 rings[6];
 ${NOISE}${LAND}
+uniform sampler2D skyA, skyB; uniform vec4 skies; uniform float turnover, clouds;
+// One of the pictures that clouds.ts makes, moved along to where the wind has taken the clouds since.
+vec4 cloud(sampler2D s, vec3 d, float since, float span, float lod){ vec2 q=d.xz/max(d.y,.012)*1.5-vec2(${DRIFT[0].toFixed(5)},${DRIFT[1].toFixed(5)})*since; float el=atan(1.5,length(q)), az=atan(q.x,-q.y);
+  el=mix(asin(clamp(d.y,0.,1.)),el,smoothstep(.0,.03,d.y)); float x=az/span+.5; if(x<0.||x>1.||el>${ROOF}) return vec4(0.); return textureLod(s,vec2(x,pow(el/${ROOF},${BEND})),lod)*smoothstep(${ROOF},${ROOF * 0.8},el); }
+vec4 cloudy(vec3 d, float lod){ return mix(cloud(skyA,d,skies.x,skies.z,lod),cloud(skyB,d,skies.y,skies.w,lod),turnover)*clouds; }
+// Sunlit white, shade in the colours of the sky around it, and a bright rim where the sun is behind.
+vec3 cover_(vec3 c, vec3 d, vec4 k){ float late=disc*(1.-stars); vec3 lit=mix(mix(mix(glow,vec3(1.),.45),mix(glow,low,.30),late*.8),low*.80+.02,.85*smoothstep(0.,.22,stars)), grey=vec3(dot(mix(low,high,.50),vec3(.3,.5,.2))), dark=mix(mix(mix(low,high,.56),grey*vec3(.97,1.,1.06),mix(.45,.20,late)),near,mix(.05,.24,late))*mix(1.0,.88,late);
+  float a=k.a, s=clamp(dot(d,sun),0.,1.), rim=disc*(.22*pow(s,14.)+.5*pow(s,90.))*a*(1.-a)*3.; vec3 e=dark*k.g+(lit-dark*.80)*k.r*1.12+low*k.b; return c*(1.-a)+min(e,vec3(a))+glow*rim*(1.-stars*.4); }
 vec3 sky(vec3 d, float full){
   float y=max(d.y,0.), k=1.-exp(-y*4.4); vec3 c=mix(low,high,pow(k,.86));
   float s=clamp(dot(d,sun),-1.,1.), a=acos(s); c=mix(c,glow,disc*(.60*exp(-a*a*26.)+.16*exp(-a*3.2))*(1.-stars*.62));
-  if(full<.5) return c;
+  if(full<.5) return clouds>0.?cover_(c,d,cloudy(d,3.)):c; // in the water
   if(stars>.01){ vec2 g=vec2(atan(d.x,-d.z),asin(d.y))*62.; vec2 id=floor(g), f=fract(g)-.5; float h=hash(id); f-=(vec2(hash(id+3.),hash(id+9.))-.5)*.7;
     float band=fbm(vec2(g.x*.05+g.y*.035,g.y*.05-g.x*.02)); c+=stars*step(.86-.10*band,h)*(.65+.35*sin(t*(1.+h*2.)+h*40.))*smoothstep(.10,.0,length(f))*(.35+(h-.8)*4.)*smoothstep(0.,.10,y);
     c+=stars*vec3(.10,.12,.22)*smoothstep(.35,.9,band)*smoothstep(0.,.2,y)*.55; }
   // the disc: a plain sun by day, the moon with tonight's phase by night
   float R=mix(.030,.036,stars)*mix(.72,1.,clamp(lens.x/lens.y*1.4-.3,0.,1.)), e=lens.y*2./size.y;
   if(a<R*1.2){ vec3 m=glow; if(stars>.3){ vec3 ax=normalize(cross(sun,vec3(.45,1.,0.))), ay=cross(ax,sun); vec2 q=vec2(dot(d,ax),dot(d,ay))/R; vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q)))); float f=6.2832*phase; float lit=smoothstep(-.10,.16,dot(n,vec3(sin(f),0.,-cos(f)))); float mare=smoothstep(.42,.66,fbm(q*1.7+4.)); m=max(c,mix(vec3(0.),vec3(.97,.97,1.)*(1.-.17*mare),lit)); } else m=mix(glow,vec3(1.),.65); c=mix(c,m,disc*smoothstep(R+e,R-e,a)); }
-  // high thin cloud, then banks of it standing on the horizon
+  // high thin cloud, and in front of it the big ones
   vec3 bright=mix(mix(glow,vec3(1.),.35),low*1.12,.72*smoothstep(0.,.22,stars)), dim=mix(low,high,.42);
   vec2 q=d.xz/(d.y+.10)*.55+vec2(t*.010+drift,0.); float f1=fbm(q), f2=fbm(q+vec2(sun.x*.35,-.12)); float m1=smoothstep(.66-cover*.40,.92-cover*.30,f1);
-  c=mix(c,mix(dim,bright,clamp(.55+(f1-f2)*2.6,0.,1.)),m1*(.50+.40*cover)*smoothstep(.02,.12,y)*(1.-stars*.72));
-  float az=atan(d.x,-d.z)+t*.0012+drift*.1; vec2 u=vec2(az*5.2,y*13.); float tower=noise(vec2(az*3.1+2.,1.5))*.62+noise(vec2(az*8.+7.,4.))*.38; float roof=.016+(.10+.26*cover)*tower*tower*1.7;
-  float b0=fbm(u*1.5), b1=fbm(u*1.5+vec2(sun.x*.5+.22,.42)); float body=smoothstep(.0,.13,b0-.27-.40*smoothstep(.10,1.,y/roof)); float shade=clamp(.52+(b0-b1)*2.5+.30*y/roof,0.,1.);
-  c=mix(c,mix(mix(low,dim,.55),mix(bright,low,.10),shade),body*step(y,roof*1.4)*(.92-stars*.55));
+  c=mix(c,mix(dim,bright,clamp(.55+(f1-f2)*2.6,0.,1.)),m1*(.34+.30*cover)*smoothstep(.02,.12,y)*(1.-stars*.72));
+  if(clouds>0.){ vec4 k=cloudy(d,0.); if(k.a>.003){ // the picture is soft, so wear its edges down with something finer
+      vec2 w=vec2(atan(d.x,-d.z),asin(y))*95.; float a=k.a, worn=clamp(a-(fbm(w*.55+4.)*.75+noise(w*1.9)*.25-.42)*1.5*a*(1.-a),0.,1.); c=cover_(c,d,k*(worn/max(a,.001))); } }
+  float az=atan(d.x,-d.z);
   // islands
   float r1=.0045+.020*fbm(vec2(az*2.3+3.,2.))*smoothstep(-.9,.2,az), r2=.0015+.012*fbm(vec2(az*6.+9.,5.));
   c=mix(c,mix(low,near,.34),smoothstep(e,-e,d.y-r1)); c=mix(c,mix(low,near,.62),smoothstep(e,-e,d.y-r2));

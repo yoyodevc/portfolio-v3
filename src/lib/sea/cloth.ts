@@ -1,5 +1,6 @@
 // A sheet of cloth as points held together by threads. It hangs from the yard and the boom, the wind
 // fills it, and you can take hold of it. Positions are kept in the boat's own space.
+import { atOnce, type Parts } from './parts.ts';
 import { mix, type V3 } from './math.ts';
 
 export const COLS = 30, ROWS = 24;
@@ -19,7 +20,7 @@ export class Cloth {
   private held: { i: number; to: V3 } | null = null;
   private clock: number;
 
-  constructor(corners: V3[], seed: number) {
+  constructor(private corners: V3[], seed: number, full = true) {
     this.clock = seed * 50;
     for (let r = 0, k = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) for (let n = 0; n < 3; n++, k++) {
       const u = c / (COLS - 1), v = r / (ROWS - 1);
@@ -37,10 +38,13 @@ export class Cloth {
       if (r + 2 < ROWS) tie(i, i + 2 * COLS);
     }
     this.threads = { a: new Uint16Array(a), b: new Uint16Array(b), rest: new Float32Array(rest) };
-    // Let the wind fill it. Sails of the same cut start from the same shape and then go their own way.
-    const filled = shapes.get(corners);
+    if (full) atOnce(this.fill());
+  }
+  /** Lets the wind fill it. Sails of the same cut start from the same shape and then go their own way. */
+  *fill(): Parts<void> {
+    const filled = shapes.get(this.corners);
     if (filled) { this.now.set(filled); this.old.set(filled); }
-    for (let i = filled ? 80 : 0; i < 90; i++) { if (i === 80 && !filled) shapes.set(corners, this.now.slice()); this.step(0.6); }
+    for (let i = filled ? 80 : 0; i < 90; i++, yield) { if (i === 80 && !filled) shapes.set(this.corners, this.now.slice()); this.step(0.6); }
   }
 
   private fixed = (i: number) => i < COLS || i >= N - COLS;
