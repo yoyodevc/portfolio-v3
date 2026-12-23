@@ -24,7 +24,7 @@ float lumps(vec3 q){ vec3 i=floor(q-.5), f=q-i; float m=1.2; for(int k=0;k<8;k++
 float field(vec2 q){ float w=noise(q*.21+vec2(9.3,4.7))*.36+noise(q*.66+vec2(8.1,5.2))*.44+noise(q*1.7+2.)*.20; float edge=mix(.72,.46,cover); return smoothstep(edge,edge+.24,w); }
 float thick(vec3 q, float h, bool fine){ float w=field(q.xz); if(w<.01) return 0.;
   float top=.18+.82*w, shape=smoothstep(0.,.06,h)*smoothstep(top,top*.45,h)*w; if(shape<.02) return 0.;
-  float b=lumps(q*vec3(2.2,2.4,2.2))*.54+lumps(q*5.6+4.)*.28; b+=fine?lumps(q*14.3+9.)*.18:.09; float d=shape-(1.-b)*mix(.50,.78,h); return clamp(d*4.6,0.,1.); }
+  float b=lumps(q*vec3(2.2,2.4,2.2))*.54+lumps(q*5.6+4.)*.28; b+=fine?lumps(q*14.3+9.)*.18:.09; float d=shape-(1.-b)*mix(.50,.78,h)-.10*smoothstep(.40,.0,w); return clamp(d*4.6,0.,1.); }
 void main(){
   float az=(p.x-.5)*span, el=pow(p.y,1./${BEND})*${ROOF}+.0015; vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el));
   // The earth is round, so far clouds sink behind the horizon.
@@ -32,7 +32,7 @@ void main(){
   // Long steps through clear air. At the first bit of cloud, one step back and on with short ones, which keeps the edges sharp.
   if(a<70.){ float far_=(b-a)/float(steps), near_=far_*.22, x=a+far_*(.3+.4*hash(gl_FragCoord.xy+fract(t)*61.)), inside=0.; vec2 wind=vec2(${DRIFT[0].toFixed(5)},${DRIFT[1].toFixed(5)})*t;
     for(int i=0;i<steps*2;i++){ if(x>b||clear<.02) break; float step_=inside>0.?near_:far_; vec3 q=d*x; float up=q.y+dot(q.xz,q.xz)/(2.*R), h=(up-${BASE.toFixed(1)})/${(TOP - BASE).toFixed(1)}; if(h>1.) break; q.y=up; q.xz-=wind; q.y-=t*.0012;
-      float k=h<0.?0.:thick(q,h,x<16.)*smoothstep(2.9,5.4,x); // none overhead: from there you only see their dark undersides
+      float k=h<0.?0.:thick(q,h,x<16.)*smoothstep(3.4,5.6,x); // none overhead: from there you only see their dark undersides
       if(k<.004){ inside-=1.; x+=step_; continue; }
       if(inside<=0.){ inside=6.; x-=far_-near_; continue; }
       inside=6.;
