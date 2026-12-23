@@ -3,7 +3,8 @@
 //
 // Motion looks smooth when the pictures come evenly, more than when there are many. So a picture always
 // stays for a whole number of beats of the screen, and the steps go like this: first fewer pictures, as
-// long as there are 45 a second or more, then fewer pixels, and after that an even 30 a second.
+// long as there are 45 a second or more, then a few pixels less, then an even 30 a second with all the
+// pixels, and only then fewer of those.
 //
 // The trap is a phone that saves power. It shows 30 pictures a second however quick it is, which looks
 // just like a card that can't keep up. So before the first step down, stop drawing for a moment and
@@ -21,7 +22,8 @@ export type Step = 'draw' | 'wait' | 'stop';
 function ladder(beat: number, most: number): Level[] {
   const quick = Math.max(1, Math.floor(22.5 / beat)), calm = Math.max(quick, Math.round(1000 / 30 / beat)), all: Level[] = [];
   for (let every = 1; every <= quick; every++) all.push({ every, size: most > 1 ? 1.25 : 1 });
-  for (const every of [quick, calm]) for (const size of [1, 0.8, 0.64]) if (!all.some((l) => l.every === every && l.size === size)) all.push({ every, size });
+  // Every step asks a little less of the card than the one before, and no step changes the sharpness by much.
+  for (const [every, size] of [[quick, 1], [quick, 0.8], [calm, 1], [calm, 0.8], [calm, 0.64]]) if (!all.some((l) => l.every === every && l.size === size)) all.push({ every, size });
   return [...all, { every: calm, size: 0.5 }]; // the last one is only for sailing, where the water has to keep up
 }
 
