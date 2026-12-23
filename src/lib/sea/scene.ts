@@ -10,6 +10,7 @@ import { Cloth, COLS, ROWS } from './cloth.ts';
 import { add, bow, clamp, cross, dot, lookAt, mix, model, multiply, norm, perspective, point, random, scale, starboard, sub, unmodel, type Mat, type V2, type V3 } from './math.ts';
 import { FOV, HORIZON, shots, TAN, type Shot, type ShotName } from './shots.ts';
 import { AREA, BLOCK, buildCard, buildLand, buildPalm, buildTree, drawLeaves, EACH, inland, MAP, plant, survey, TREE, type Grove } from './island.ts';
+import reefPicture from './reef.webp';
 import type { Hull, Ripples } from './ripples.ts';
 import * as code from './shaders.ts';
 import { manilaHour, moonPhase, skyAt, type Sky } from './sky.ts';
@@ -92,6 +93,8 @@ export class Sea {
   stats = { script: 0, card: 0, calls: 0, triangles: 0, points: 0, frame: 16 };
   private timer: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; asked: WebGLQuery[] } | null = null;
   onFrame: (() => void) | null = null;
+  /** Done when everything that had to be downloaded is on screen. */
+  settled: Promise<void> = Promise.resolve();
   private shown = true;
   private lazy = false;
   private watchers: { disconnect(): void }[] = [];
@@ -467,7 +470,8 @@ export class Sea {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 5); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     // Deep water until the picture of the reef is here.
     const reef = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([60, 95, 100, 0]));
-    const picture = new Image(); picture.onload = () => { if (gl.isContextLost()) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, reef); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture); this.nudge(); }; picture.src = '/sea/reef.webp';
+    const picture = new Image(); picture.src = reefPicture;
+    this.settled = picture.decode().then(() => { if (gl.isContextLost()) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, reef); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture); this.nudge(); }, () => {});
     this.isle = { land: { vao: land, count: ground.order.length }, trees, each: list, groves, survey: map, reef, leaves };
   }
   /** Hands a program the maps of the island. */

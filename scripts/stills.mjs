@@ -36,7 +36,7 @@ async function take(file, [width, height], draw, arg, quality) {
 const sea = async ({ shot, hour }) => {
   const { Sea } = await import('/src/lib/sea/scene.ts'), canvas = document.querySelector('canvas');
   const view = new Sea(canvas, { shot, hour, still: true, force: true });
-  view.setProgress(0); view.draw();
+  await view.settled; view.setProgress(0); view.draw();
   return canvas.toDataURL('image/png');
 };
 const cloth = async (name) => {

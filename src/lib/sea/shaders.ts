@@ -1,8 +1,8 @@
 import { COLS, ROWS } from './cloth.ts';
 import { LONG, MIDDLE, WAVES } from './waves.ts';
 
-// Everything that runs on the graphics card. No textures are downloaded: the sky, the water, the
-// cloth and the paint are all worked out per pixel.
+// Everything that runs on the graphics card. Almost nothing is downloaded: the sky, the water, the
+// cloth and the paint are all worked out per pixel. Only the colours of the reef come from a picture.
 
 const NOISE = `
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }

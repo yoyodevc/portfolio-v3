@@ -1,4 +1,4 @@
-"""Turns satellite data of Great Santa Cruz Island into src/lib/sea/coast.ts and public/sea/reef.webp.
+"""Turns satellite data of Great Santa Cruz Island into src/lib/sea/coast.ts and src/lib/sea/reef.webp.
 
 Not part of the build: the results are in the repository. To run it again:
     pip install numpy scipy scikit-image rasterio pillow
@@ -107,7 +107,7 @@ high = np.where(leafy > .62, np.maximum(high, 3), np.where(leafy < .3, 0, high))
 # What the satellite sees of the water and the reef, as a small picture.
 px, pz = np.meshgrid(left + 10 * (np.arange(wide // 10) + .5), far + 10 * (np.arange(deep // 10) + .5))
 picture = np.stack([sample(ndimage.median_filter(b, 3), px, pz) for b in (red, green, blue)], -1)
-Image.fromarray((np.sqrt(np.clip(picture * 3.2, 0, 1)) * 255).round().astype('u1')).save(ROOT / 'public/sea/reef.webp', quality=88, method=6)
+Image.fromarray((np.sqrt(np.clip(picture * 3.2, 0, 1)) * 255).round().astype('u1')).save(ROOT / 'src/lib/sea/reef.webp', quality=88, method=6)
 
 steps = np.diff(coast, axis=0, prepend=[[0, 0]])
 rows = [''.join(chr(48 + int(round(v))) for v in r).rstrip('0') for r in high]
@@ -124,4 +124,4 @@ export const CELL = {CELL};
 /** Where the village stands: from x and z, to x and z. */
 export const VILLAGE = {json.dumps([round(float(v)) for p in HOUSES for v in to_scene(*p)])} as const;
 ''', newline='\n')
-print('area', left, far, wide, deep, 'reef.webp', (ROOT / 'public/sea/reef.webp').stat().st_size)
+print('area', left, far, wide, deep, 'reef.webp', (ROOT / 'src/lib/sea/reef.webp').stat().st_size)
