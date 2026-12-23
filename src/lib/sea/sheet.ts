@@ -3,6 +3,7 @@ import { linear, type Paint } from './boats.ts';
 import { Cloth, COLS, ROWS } from './cloth.ts';
 import { context } from './context.ts';
 import type { V3 } from './math.ts';
+import { grain, GRAIN } from './grain.ts';
 import { SAIL_F, SAIL_V } from './shaders.ts';
 
 const HIGH = 1.3, ACROSS = 60, DOWN = 46;
@@ -28,6 +29,7 @@ export function hang(canvas: HTMLCanvasElement, paint: Paint, { still = false, f
   gl.uniform1f(u('seed'), 0.4); gl.uniform1f(u('lamp'), 0); gl.uniform1f(u('haze'), 0); gl.uniform1f(u('wind'), 0.5); gl.uniform1i(u('sheet'), 0); gl.uniform1f(u('simulated'), stitches ? 0 : 1);
   gl.uniform3f(u('ambient'), 0.3, 0.33, 0.46); gl.uniform3f(u('key'), 0.86, 0.8, 0.68); gl.uniform3f(u('through'), 0.55, 0.42, 0.25); gl.uniform3f(u('from'), -0.62, 0.52, 0.6); gl.uniform3f(u('low'), 1, 1, 1);
   gl.uniformMatrix4fv(u('model'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  grain(gl); gl.uniform1i(u('grain'), GRAIN);
   const texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture);
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
 

@@ -1,14 +1,10 @@
 import { COLS, ROWS } from './cloth.ts';
 import { DRIFT, BEND, ROOF } from './clouds.ts';
+import { NOISE } from './grain.ts';
 import { LONG, MIDDLE, WAVES } from './waves.ts';
 
 // Everything that runs on the graphics card. Almost nothing is downloaded: the sky, the water, the
 // cloth and the paint are all worked out per pixel. Only the colours of the reef come from a picture.
-
-const NOISE = `
-float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
-float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.1; a*=.5; } return s; }`;
 
 // Far things fade into the air near the horizon, and bright linear colour is rolled off gently.
 const AIR = `
@@ -33,10 +29,10 @@ vec4 cloudy(vec3 d, float lod){ return mix(cloud(skyA,d,skies.x,skies.z,lod),clo
 // Sunlit white, shade in the colours of the sky around it, and a bright rim where the sun is behind.
 vec3 cover_(vec3 c, vec3 d, vec4 k){ float late=disc*(1.-stars); vec3 lit=mix(mix(mix(glow,vec3(1.),.45),mix(glow,low,.30),late*.8),low*.80+.02,.85*smoothstep(0.,.22,stars)), grey=vec3(dot(mix(low,high,.50),vec3(.3,.5,.2))), dark=mix(mix(mix(low,high,.56),grey*vec3(.97,1.,1.06),mix(.45,.20,late)),near,mix(.05,.24,late))*mix(1.0,.88,late); dark=mix(dark,grey*vec3(1.02,.84,1.06),.55*late);
   float a=k.a, s=clamp(dot(d,sun),0.,1.), rim=disc*(.22*pow(s,14.)+.5*pow(s,90.))*a*(1.-a)*1.9; vec3 e=dark*k.g+(lit-dark*.80)*k.r*1.12+low*k.b; return c*(1.-a)+min(e,vec3(a))+glow*rim*(1.-stars*.4); }
-vec3 sky(vec3 d, float full){
-  float y=max(d.y,0.), k=1.-exp(-y*4.4); vec3 c=mix(low,high,pow(k,.86));
-  float s=clamp(dot(d,sun),-1.,1.), a=acos(s); c=mix(c,glow,disc*(.60*exp(-a*a*26.)+.16*exp(-a*3.2))*(1.-stars*.62));
-  if(full<.5) return clouds>0.?cover_(c,d,cloudy(d,3.)):c; // in the water
+vec3 air(vec3 d){ float k=1.-exp(-max(d.y,0.)*4.4); vec3 c=mix(low,high,pow(k,.86)); float a=acos(clamp(dot(d,sun),-1.,1.)); return mix(c,glow,disc*(.60*exp(-a*a*26.)+.16*exp(-a*3.2))*(1.-stars*.62)); }
+vec3 mirrored(vec3 d){ vec3 c=air(d); return clouds>0.?cover_(c,d,cloudy(d,3.)):c; } // the sky as the water mirrors it
+vec3 sky(vec3 d){
+  float y=max(d.y,0.), a=acos(clamp(dot(d,sun),-1.,1.)); vec3 c=air(d);
   if(stars>.01){ vec2 g=vec2(atan(d.x,-d.z),asin(d.y))*62.; vec2 id=floor(g), f=fract(g)-.5; float h=hash(id); f-=(vec2(hash(id+3.),hash(id+9.))-.5)*.7;
     float band=fbm(vec2(g.x*.05+g.y*.035,g.y*.05-g.x*.02)); c+=stars*step(.86-.10*band,h)*(.65+.35*sin(t*(1.+h*2.)+h*40.))*smoothstep(.10,.0,length(f))*(.35+(h-.8)*4.)*smoothstep(0.,.10,y);
     c+=stars*vec3(.10,.12,.22)*smoothstep(.35,.9,band)*smoothstep(0.,.2,y)*.55; }
@@ -76,7 +72,7 @@ void main(){
 #ifdef XRAY
   if(d.y>-e) above=plan(d,e);
 #else
-  if(d.y>-e) above=sky(normalize(vec3(d.x,max(d.y,0.),d.z)),1.);
+  if(d.y>-e) above=sky(normalize(vec3(d.x,max(d.y,0.),d.z)));
 #endif
 #ifdef SAILING
   gl_FragDepth=1.;
@@ -127,7 +123,7 @@ void main(){
     float lace=noise(P.xz*1.7+vec2(t*.3,t*.2)), web; vec2 w1=P.xz*.9+vec2(noise(P.xz*.7+t*.3),noise(P.zx*.7-t*.25))*1.3; web=pow(1.-abs(2.*noise(w1+t*.2)-1.),6.)*.7+pow(1.-abs(2.*noise(w1*1.7-t*.27+9.)-1.),7.)*.6; base=mix(base,clear*day*(.86+wv.x*.4+web*.22*smoothstep(.1,.5,deepn)),shoal*.95);
     if(s>-26.){ float run=.55+.30*sin(P.x*.11+t*.5)+.16*sin(P.z*.23-t*.7), edge=smoothstep(1.5,.15,abs(s+.9-run)), roll=fract(s*.085-t*.075+.10*sin(P.x*.031+P.z*.024)+fbm(P.xz*.035)*.45), crest=smoothstep(.0,.025,roll)*smoothstep(.13,.03,roll)*smoothstep(-26.,-9.,s)*smoothstep(-1.,-4.,s)*smoothstep(.38,.62,fbm(P.xz*.06+t*.04));
     foam+=edge*smoothstep(.25,.6,lace+.25)*.85+crest*(.35+.65*smoothstep(.35,.6,fbm(P.xz*1.9)))*.8; } } }
-  vec3 c=mix(base,sky(r,0.),clamp(fres*.62,0.,.70)*(1.-shoal*.35)*mix(1.,.55,calm*smoothstep(.02,.12,fall)));
+  vec3 c=mix(base,mirrored(r),clamp(fres*.62,0.,.70)*(1.-shoal*.35)*mix(1.,.55,calm*smoothstep(.02,.12,fall)));
   // boats in the water: follow the reflected ray a little way and look that spot up in the mirrored picture
   vec3 q=P+r*clamp(far*.30,1.2,16.); vec4 m=vp*vec4(q.x,-q.y,q.z,1.); vec2 uv=m.xy/m.w*.5+.5; vec4 im=texture(mirror,clamp(uv,.001,.999));
 #ifdef SAILING

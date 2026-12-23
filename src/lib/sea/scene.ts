@@ -12,6 +12,7 @@ import { FOV, HORIZON, shots, TAN, type Shot, type ShotName } from './shots.ts';
 import { atOnce, gently, type Parts } from './parts.ts';
 import { AREA, BLOCK, buildCard, buildLand, buildPalm, buildTree, drawLeaves, EACH, inland, MAP, plant, survey, TREE, type Grove, TILE, type Tile } from './island.ts';
 import { Clouds } from './clouds.ts';
+import { grain, GRAIN } from './grain.ts';
 import { Pace } from './pace.ts';
 import reefPicture from './reef.webp';
 import type { Hull, Ripples } from './ripples.ts';
@@ -84,6 +85,7 @@ function finish(gl: WebGL2RenderingContext, { p, shaders }: Made): Program {
   const u: Program['u'] = {};
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(shaders.map((s) => gl.getShaderInfoLog(s)).find(Boolean) || gl.getProgramInfoLog(p) || 'program');
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i)!.name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n)!; }
+  if (u.grain) { gl.useProgram(p); gl.uniform1i(u.grain, GRAIN); }
   return { p, u };
 }
 const starts = (gl: WebGL2RenderingContext, defs: string[] = []) => [begin(gl, code.SEA_V, code.SEA_F(), defs), begin(gl, code.RIG_V, code.RIG_F, defs), begin(gl, code.SAIL_V, code.SAIL_F, defs), begin(gl, code.LAND_V, code.LAND_F, defs), begin(gl, code.TREE_V, code.TREE_F, defs)];
@@ -173,6 +175,7 @@ export class Sea {
   constructor(private canvas: HTMLCanvasElement, private options: Options, before?: Before) {
     const gl = before?.gl ?? context(canvas, options.force), [sea, rig, sail, land, tree, name, light, clouds] = before?.programs ?? [...starts(gl), ...extras(gl)].map((m) => finish(gl, m));
     this.gl = gl; if (before) this.sails = before.sails;
+    grain(gl);
     this.pace = new Pace(() => (canvas.clientWidth < 700 ? Math.min(devicePixelRatio || 1, 2.5) / Math.min(devicePixelRatio || 1, 2) : 1)); if (before) this.pace.hear(before.gaps, 0.25);
     this.shot = shots[options.shot];
     this.hour = this.wantHour = options.hour ?? this.shot.hour ?? manilaHour();
