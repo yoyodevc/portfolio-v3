@@ -73,7 +73,12 @@ main:focus { outline: none; }
 .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- Buttons ---------- */
-.btns { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+/* Buttons that stand together are the same size: as wide as the widest, or one below the other. */
+.btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: max-content; max-width: 100%; gap: 0.6rem; }
+:is(.job, .sm) .btns { grid-auto-flow: row; width: auto; }
+.job .btns { grid-template-columns: repeat(auto-fill, minmax(12.9rem, 1fr)); }
+.sm .btns { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+:is(.job, .sm) .btn { padding-inline: 0.8rem; }
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 3.1rem; padding: 0.6rem 1.35rem; border: 2px solid currentColor; border-radius: 99px; font-weight: 650; line-height: 1.2; text-decoration: none; transition: background-color 200ms, color 200ms, border-color 200ms, transform 300ms var(--ease); }
 .btn:is(a):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .btn:is(a):active { transform: scale(0.97); }
@@ -143,8 +148,6 @@ main:focus { outline: none; }
 .role span { display: inline-block; }
 .role span::first-letter { text-transform: uppercase; }
 .say .btns { margin-top: 1.4rem; }
-/* On a wide screen the three buttons are one width: the widest of them. */
-@media (min-width: 48rem) { .say .btns { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; } }
 
 /* The clock, the wind and the sun */
 html:not(.js) .sky-card { display: none; }
@@ -424,8 +427,9 @@ figcaption b { color: var(--ink); }
   .crowd { padding-bottom: 3rem; margin-top: 45svh; }
   .crowd > div { width: auto; }
   .crowd > div::before { inset: -5rem -1.25rem -3rem; background: linear-gradient(transparent, rgb(3 16 56 / 0.7) 30%); }
-  .say .btns { flex-wrap: nowrap; gap: 0.4rem; }
-  .say .btn { padding-inline: 0.95rem; white-space: nowrap; }
+  .say .btns { width: auto; gap: 0.4rem; }
+  .say .btn { padding-inline: 0.3rem; font-size: 0.95rem; white-space: nowrap; }
+  .cover .btns { grid-auto-flow: row; }
   .say .btn .arrow { display: none; }
   .btn { min-height: 2.9rem; padding: 0.5rem 1.1rem; gap: 0.45rem; font-size: 1rem; }
   .btns { gap: 0.5rem; }
@@ -439,8 +443,6 @@ figcaption b { color: var(--ink); }
 
   .sm { display: flex; gap: 1.1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scrollbar-width: none; }
   .sm li { flex: 0 0 86%; scroll-snap-align: start; font-size: 1rem; line-height: 1.5; gap: 0.6rem; }
-  .sm .btn { padding-inline: 0.85rem; font-size: 0.97rem; white-space: nowrap; }
-  .sm .btns { flex-wrap: nowrap; }
   .sm .is-live svg { display: none; }
   .sm-rows li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 1rem; padding-block: 1.1rem; }
   .sm-rows p:not(.btns) { grid-column: 1 / -1; }
@@ -474,8 +476,15 @@ figcaption b { color: var(--ink); }
 @media (max-width: 23.9rem) { .btn.helm svg { display: none; } }
 @media (max-width: 22.4rem) { .btn.helm { display: none; } }
 @media (max-width: 75rem) { .btn.helm .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Small tablets: keep the row clear of the clock. */
+@media (min-width: 48rem) and (max-width: 57.99rem) {
+  .hero .say .btn { padding-inline: 0.8rem; min-width: 8.6rem; }
+  .hero .say .btn .arrow { display: none; }
+  .cover .btns { grid-auto-flow: row; }
+}
 @media (min-width: 48rem) {
-  .say .btns { width: max-content; }
+  .btn { white-space: nowrap; }
+  .say .btns { max-width: none; }
   .notes { grid-template-columns: 1.35fr 1fr; align-items: end; }
   .sm { grid-template-columns: repeat(3, 1fr); }
   .mx-group { grid-template-columns: 9.5rem 1fr; align-items: baseline; }

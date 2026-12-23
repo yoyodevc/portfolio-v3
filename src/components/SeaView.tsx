@@ -93,13 +93,14 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
       scroll();
       addEventListener('scroll', scroll, on);
 
+      let shows = false, named = false;
       const h1 = !still && heading ? document.querySelector<HTMLElement>(heading) : null;
       const name = () => {
         if (!h1) return;
         const drawn = letters(h1);
         // On a very low screen the name would end up under water. Then the page's own heading stays.
-        if (!drawn || h1.getBoundingClientRect().bottom + scrollY > view.waterline + 12) { view.clearName(); root.removeAttribute('data-name'); return; }
-        view.setName(drawn.canvas, drawn.box); root.setAttribute('data-name', 'live');
+        if (!drawn || h1.getBoundingClientRect().bottom + scrollY > view.waterline + 12) { view.clearName(); named = false; root.removeAttribute('data-name'); return; }
+        view.setName(drawn.canvas, drawn.box); named = true; if (shows) root.setAttribute('data-name', 'live');
       };
       name();
       let settle = 0;
@@ -118,7 +119,13 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
         addEventListener('pointerdown', (e) => { if (e.button || !inSea(e)) return; holding = view.press(...at(e)); if (holding) { root.dataset.holding = ''; if (e.pointerType === 'mouse') e.preventDefault(); } }, { signal: off.signal });
         for (const n of ['pointerup', 'pointercancel', 'blur'] as const) addEventListener(n, () => { if (holding) { view.release(); holding = false; delete root.dataset.holding; root.style.cursor = ''; } }, on);
       }
-      requestAnimationFrame(() => { if (!gone) setLive(true); });
+      // The still picture stays until the first clouds are done, so the sky never blinks.
+      const show = () => {
+        if (gone || sea.current !== view) return;
+        if (!view.complete) { requestAnimationFrame(show); return; }
+        shows = true; if (named) root.setAttribute('data-name', 'live'); setLive(true);
+      };
+      requestAnimationFrame(show);
       if (end) (window.requestIdleCallback ?? setTimeout)(() => { if (!gone) view.prepare(end.shot); });
     };
     // Everything people read comes first: wait for the page to finish and go quiet.

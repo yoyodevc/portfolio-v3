@@ -51,7 +51,7 @@ export class Clouds {
   shots: Snapshot[] = [];
   /** From 0 to 1: how far the next picture is, which is also how far the last one has taken over. */
   done = 0;
-  /** Grows from 0 when the first picture is finished. */
+  /** 1 when the first picture is finished. Until then the page keeps its still picture. */
   shown = 0;
   private strip = 0;
   private strips = 40;
@@ -88,7 +88,7 @@ export class Clouds {
       if (this.finished === 1) this.shots[0] = next; // nothing before it yet, so it stands in for both
       if (this.finished === 2) this.shots[2] = this.blank();
     }
-    this.shown = this.finished ? (all ? 1 : Math.min(1, this.shown + 0.012)) : 0;
+    this.shown = this.finished ? 1 : 0;
   }
   /** Hands the two pictures to the shader of the sky. */
   bind(u: Program['u'], time: number) {

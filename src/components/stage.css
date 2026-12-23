@@ -12,6 +12,7 @@
 .stage-top { position: absolute; inset: 0.9rem calc(var(--gutter) - 0.35rem) auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; pointer-events: none; }
 .stage-top div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
 .pill { min-height: 2.75rem; padding: 0.4rem 1rem; border: 0; border-radius: 99px; background: var(--glass); color: #fff; font-weight: 640; white-space: nowrap; pointer-events: auto; transition: background-color 200ms, color 200ms; }
+@media (min-width: 48rem) { .stage-top div .pill { min-width: 9.6rem; } }
 .pill:hover { background: rgb(3 14 48 / 0.94); }
 .pill[aria-pressed='true'] { background: #fff; color: var(--navy); }
 

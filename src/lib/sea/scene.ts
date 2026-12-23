@@ -272,6 +272,8 @@ export class Sea {
     kit.ripples?.dispose(); kit.spray.dispose(); this.kit = null; this.split = 1; this.insets = []; this.onFrame = null;
     this.ready.delete(this.shot); this.near = []; this.layout(true); this.draw();
   }
+  /** The clouds of the first sky are done, so nothing is missing from the picture. */
+  get complete() { return this.clouds.shown > 0; }
   get sailingNow() { return !!this.kit; }
 
   /** The wake and the spray, sixty times a second. */

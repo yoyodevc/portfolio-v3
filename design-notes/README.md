@@ -50,7 +50,39 @@
 | Sun height, moon phase, sky colours | `src/lib/sea/sky.ts` |
 | Cloth | `src/lib/sea/cloth.ts`, `src/lib/sea/sheet.ts` |
 | Boats and sail patterns | `src/lib/sea/boats.ts` |
+| Long sums in small parts | `src/lib/sea/parts.ts` |
 | Still pictures | `npm run stills` writes them to `public/sea/` |
 | Caption phrases tied to a spot in a picture | `src/lib/figures.ts` |
 
-@@CHECKS@@
+## Checks
+
+Measured on a desktop with a GeForce GTX 1650 SUPER, Chrome, 1920 by 1080, on a 144 Hz screen:
+
+| | Frames a second |
+| --- | --- |
+| Top of the page, clouds being worked out | 143, and 101 with about 60% of the card taken by other programs |
+| Dragging the time slider from night to night | 143 |
+| Foot of the page | 104, busy card |
+| Sailing with the island ahead | 104, busy card |
+| Turning all the way around | 112 to 144, busy card |
+| From above | 144, busy card |
+
+- The live scene is there after 3.8 seconds on a first visit and 1.2 seconds on the next one. The longest pause while it gets ready is 0.4 and 0.13 seconds. Until then the still picture of the same hour is shown.
+- No errors in the console, on the page or under sail.
+
+And on the local build:
+
+- `npm test`: 14 checks on the sailing. The crew reaches every project and the island from every other, in light and strong wind, no boat runs aground, and the boats read the same waves as the shader.
+- Lighthouse mobile, one run each: home and the DRRMO EAMS case study score 100 for performance, accessibility and SEO. Layout shift is 0. **This measures the still picture**, because Lighthouse runs without a graphics card.
+- Text over the sea was measured against the pixels behind it, clouds included, at 13 times of the day at 1440 and 9 at 390, with a half clouded and a fully clouded sky. All of it passes WCAG AA. For about four minutes a day, while the sky turns from light to dark and back, the name can dip to about 2.7 to 1 against the needed 3.
+- axe on every page, both themes, and on the sailing and engine views. One finding, the empty corner cell of the before and after table, which comes from the content.
+- No sideways scroll at 320, 360, 390, 768, 1024, 1280 and 1920.
+- Keyboard: everything on the page and under sail works without a mouse. When the focus lands on words that the page has slid over, the page moves out of the way.
+
+## Weak spots
+
+- No real phone has been tested yet. Phones get fewer trees, shorter steps through the clouds and a lower resolution, and a slow one falls back to the still picture.
+- In light wind the trip to the island can take over two minutes. That is what the sail and the wind make of it.
+- The drone photos of the island could not be opened while building this, so everything the satellite is too coarse for is an interpretation.
+- The boats are stylised. They follow the shape and the colours of a vinta, but nobody who builds them has checked them.
+- Fig. 5 of the DRRMO EAMS case study is an old picture with test events in it, because the Site reports tab does not load in the demo.
