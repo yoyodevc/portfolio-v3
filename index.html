@@ -15,6 +15,12 @@
         // The hour in Zamboanga picks the first picture of the sea. Same steps as src/lib/clock.ts.
         var h = (Date.now() / 36e5 + 8) % 24;
         d.dataset.sky = h < 5.4 ? 'night' : h < 7 ? 'dawn' : h < 15.4 ? 'day' : h < 17.35 ? 'gold' : h < 18.15 ? 'dusk' : 'night';
+        // The splash: on the first look at the home page and when it is loaded again from the top, and only where the sea can move.
+        try {
+          var seen = sessionStorage.getItem('seen'), how = performance.getEntriesByType('navigation')[0];
+          if (location.pathname === '/' && !location.hash && window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && (seen === null || (how && how.type === 'reload' && +seen < 100))) d.dataset.splash = '';
+          if (location.pathname === '/') { sessionStorage.setItem('seen', 0); addEventListener('pagehide', function () { sessionStorage.setItem('seen', scrollY); }); }
+        } catch (e) {}
       })(document.documentElement);
     </script>
     <!--sea-->

@@ -14,6 +14,9 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 // The two fonts of the first screen, fetched early so the page does not settle twice.
 const fonts = (await readdir('dist/assets')).filter((f) => /^(familjen|hanken)-grotesk-latin-wght-normal-.*\.woff2$/.test(f));
 
+const chunks = await readdir('dist/assets'), main = chunks.find((f) => /^scene-.*\.js$/.test(f));
+const scene = [main, ...[...(await readFile(`dist/assets/${main}`, 'utf8')).matchAll(/from["']\.\/([\w.-]+\.js)["']/g)].map((m) => m[1]), chunks.find((f) => /^print-.*\.js$/.test(f))].filter(Boolean);
+
 const tiny = async (name) => `url(data:image/webp;base64,${(await sharp(`public/sea/${name}.webp`).resize(28).webp({ quality: 40, effort: 6 }).toBuffer()).toString('base64')})`;
 
 for (const path of [...paths, '/404']) {
@@ -39,7 +42,9 @@ for (const path of [...paths, '/404']) {
   // The same picture 28 pixels wide sits in the page itself, so the first paint is a sky and a sea instead of one flat colour.
   const looks = shot ? [[':root', shot]] : ['gold', 'dawn', 'day', 'dusk', 'night'].map((sky) => [sky === 'gold' ? ':root' : `[data-sky='${sky}']`, `home-${sky}`]);
   const blurs = await Promise.all(looks.map(async ([where, name]) => `${where}{--wide-first:${await tiny(`${name}-wide`)};--tall-first:${await tiny(`${name}-tall`)}}`));
-  await writeFile(file, template.replace('<!--sea-->', () => `<style>${blurs.join('')}</style>${sea}`).replace('<!--head-->', () => head).replace('<!--app-->', () => html));
+  // Behind the splash the live scene is wanted at once, so ask for its code before the page's own script does.
+  const early = path === '/' ? `<script>if(document.documentElement.dataset.splash!==undefined)document.head.insertAdjacentHTML('beforeend','${scene.map((f) => `<link rel="modulepreload" crossorigin href="/assets/${f}">`).join('')}')</script>` : '';
+  await writeFile(file, template.replace('<!--sea-->', () => `<style>${blurs.join('')}</style>${sea}${early}`).replace('<!--head-->', () => head).replace('<!--app-->', () => html));
 }
 
 await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${new URL(p, site)}</loc></url>`).join('')}</urlset>\n`);

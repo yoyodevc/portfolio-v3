@@ -7,6 +7,7 @@ import PillLink, { byKind } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import SeaView, { type SeaHandle } from '../components/SeaView.tsx';
 import SkyCard from '../components/SkyCard.tsx';
+import Splash from '../components/Splash.tsx';
 import StackMatrix from '../components/StackMatrix.tsx';
 import Txt from '../components/Txt.tsx';
 import { award, education, experience, now, office, smaller, type Small } from '../lib/content.ts';
@@ -129,6 +130,7 @@ export default function Home() {
   const leave = () => { history.replaceState(null, '', location.pathname + location.search); setStage(null); };
   return (
     <>
+      <Splash />
       <SeaView shot="home" over=".voyage" end={end} heading="#name" handle={sea} onLive={setLive} />
       {stage && sea.current?.view() && <Suspense><Stage sea={sea.current.view()!} inside={stage === 'engine'} onLeave={leave} /></Suspense>}
 

@@ -26,6 +26,10 @@ export type Options = {
   still?: boolean;
   /** Keep going however slow it is. For tests on machines without a graphics card. */
   force?: boolean;
+  /** Something is in front of the scene. Until uncover() it only does what has to be ready before it is seen. */
+  covered?: boolean;
+  /** How far the scene is, from 0 to 1. */
+  onProgress?: (done: number) => void;
   /** Called when the scene can't go on, so the page can show its still picture again. */
   onStop?: () => void;
 };
@@ -53,9 +57,13 @@ function begin(gl: WebGL2RenderingContext, vertex: string, fragment: string, def
   gl.linkProgram(p); return { p, shaders };
 }
 /** Waits for programs without stopping the page. A browser that can't tell stops it in finish() instead. */
-async function made(gl: WebGL2RenderingContext, all: Made[]) {
+async function made(gl: WebGL2RenderingContext, all: Made[], tell?: (done: number) => void) {
   const side = gl.getExtension('KHR_parallel_shader_compile');
-  if (side) while (!gl.isContextLost() && all.some((m) => !gl.getProgramParameter(m.p, side.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 16));
+  if (side) for (let left = all.length; !gl.isContextLost(); tell?.(1 - left / all.length)) {
+    left = all.filter((m) => !gl.getProgramParameter(m.p, side.COMPLETION_STATUS_KHR)).length;
+    if (!left) break;
+    await new Promise((r) => setTimeout(r, 16));
+  }
 }
 function finish(gl: WebGL2RenderingContext, { p, shaders }: Made): Program {
   const u: Program['u'] = {};
@@ -137,10 +145,10 @@ export class Sea {
 
   /** Makes the scene without holding up the page: the card's programs are made side by side, and long sums are done in small parts. */
   static async open(canvas: HTMLCanvasElement, options: Options): Promise<Sea> {
-    const gl = context(canvas, options.force), trio = starts(gl), more = extras(gl), share = canvas.clientWidth < 700 ? 0.7 : 1;
-    const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)) } : null;
-    const sails = await hoist(shots[options.shot], canvas.clientWidth / canvas.clientHeight);
-    await made(gl, [...trio, ...more]);
+    const gl = context(canvas, options.force), trio = starts(gl), more = extras(gl), share = canvas.clientWidth < 700 ? 0.7 : 1, tell = options.onProgress ?? (() => {});
+    const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)) } : null; tell(0.25);
+    const sails = await hoist(shots[options.shot], canvas.clientWidth / canvas.clientHeight); tell(0.35);
+    await made(gl, [...trio, ...more], (done) => tell(0.35 + 0.4 * done));
     return new Sea(canvas, options, { gl, trio, more, island, sails });
   }
 
@@ -341,6 +349,7 @@ export class Sea {
   }
   private tick = (now: number) => {
     this.frame = 0;
+    if (this.options.covered) return this.behind();
     const gap = this.last ? now - this.last : 16, dt = Math.min(gap, 400); this.last = now;
     if (gap < 700 || this.busy()) this.pace(dt);
     if (!this.watchers.length) return;
@@ -360,18 +369,33 @@ export class Sea {
     this.onFrame?.();
     if (this.shown) this.play();
   };
-  /** A browser window behind another one gets a frame a second. That says nothing about the machine, so time a picture instead. */
-  private busy() {
-    if (this.options.force) return false;
-    const began = performance.now(); this.draw(); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4));
-    return performance.now() - began > 120;
+  /** Nobody can see the scene yet. So no pictures, only the sky, four strips at a time, and then a few to get going. */
+  private behind() {
+    if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.play(); }
+    this.draw(); this.drawn++;
+    if (this.drawn < 4) this.play(); else this.options.onProgress?.(1);
   }
+  private drawn = 0;
+  /** The cover is gone. The camera glides in the last bit, and the gust that took the cover fills the sails. */
+  uncover() { if (!this.options.covered) return; this.options.covered = false; this.arriving = 1; this.wind = Math.max(this.wind, 0.95); this.last = 0; this.play(); this.nudge(); }
+  private arriving = 0;
+  /** A browser window behind another one gets a frame a second. That says nothing about the machine, so time a picture instead. */
+  private busy() { return !this.options.force && this.cost() > 120; }
+  /** How long one picture really takes, in milliseconds. */
+  private cost() {
+    const { gl } = this, wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    wait(); const began = performance.now(); this.draw(); wait(); return performance.now() - began;
+  }
+  /** A frame that takes longer than this counts as slow. */
+  private limit = 24;
   /** Watches the frame rate: first fewer pixels, then only draw on scroll, and at worst hand back to the still picture. */
   private pace(dt: number) {
     if (this.options.force) return;
-    this.slow = dt > 24 ? this.slow + (dt > 120 ? 4 : 1) : Math.max(0, this.slow - 1);
+    this.slow = dt > this.limit ? this.slow + (dt > 120 ? 4 : 1) : Math.max(0, this.slow - 1);
     if (this.slow < 28) return;
     this.slow = 0;
+    // A phone that saves power gets 30 frames a second, however quick it is. Then that is what it should be.
+    if (this.limit < 30 && dt < 40 && this.cost() < 14) { this.limit = 42; return; }
     if (this.kit) { if (this.quality > 0.4) { this.quality *= 0.8; this.layout(); } return; }
     if (dt > 120 && this.quality < 1) return this.stop();
     if (this.quality > 0.5) { this.quality *= 0.72; this.layout(); } else this.lazy = true;
@@ -433,7 +457,8 @@ export class Sea {
     this.tan = trip ? Math.tan(trip.fov * TURN / 2) : TAN; this.stats.calls = this.stats.triangles = this.stats.points = 0;
     // A hand-held camera: it follows the pointer a little and breathes with the swell.
     const [r0] = this.axes(cam), sway = 1 + this.progress * 5;
-    this.eye = trip ? trip.eye : add(add(cam.eye, scale(r0, this.look[0] * 0.34 * sway)), [0, (this.look[1] * 0.10 + 0.018 * Math.sin(t * 0.8) * still) * sway, 0]);
+    const back = this.arriving ** 3; this.arriving = Math.max(0, this.arriving - dt / 2.4);
+    this.eye = trip ? trip.eye : add(add(add(cam.eye, [0, back * 0.35, back * 1.6]), scale(r0, this.look[0] * 0.34 * sway)), [0, (this.look[1] * 0.10 + 0.018 * Math.sin(t * 0.8) * still) * sway, 0]);
     const view = { eye: this.eye, target: trip ? trip.target : add(cam.target, scale(r0, -this.look[0] * 0.10)) };
     this.basis = this.axes(view);
     this.vp = multiply(perspective(trip?.fov ? trip.fov * TURN : FOV * TURN, this.aspect, 0.4, 2800), lookAt(view.eye, view.target));
@@ -448,9 +473,7 @@ export class Sea {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, COLS, ROWS, 0, gl.RGBA, gl.FLOAT, b.cloth!.moved); this.filter(gl.NEAREST);
     }
 
-    // The next strip of cloud, lit by the sun where it stands on screen and by the light on the boats.
-    const low = sky.disc * (1 - sky.stars) * 0.6; gl.bindVertexArray(this.empty);
-    this.clouds.step(t + (this.shot.blown ?? 0), this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!kit, !still || this.lazy);
+    this.blow();
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mirror.fbo); gl.viewport(0, 0, this.mirror.w, this.mirror.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const real = (kit && this.sailing) || this.plain;
@@ -475,6 +498,12 @@ export class Sea {
     if (kit) { gl.disable(gl.SCISSOR_TEST); kit.spray.draw(this.vp, H / this.tan / 2, sky.low.map((v) => mix(1, v, 0.45) * (1 - sky.stars * 0.6)) as V3); this.stats.points = kit.spray.count; this.stats.calls++; }
     if (kit && this.show) for (const i of this.insets) this.picture(this.show, i, kit);
     if (query) gl.endQuery(this.timer!.ext.TIME_ELAPSED_EXT);
+  }
+
+  /** The next strip of cloud, lit by the sun where it stands on screen and by the light on the boats. */
+  private blow() {
+    const { sky } = this, low = sky.disc * (1 - sky.stars) * 0.6; this.gl.bindVertexArray(this.empty);
+    this.clouds.step(this.time + (this.shot.blown ?? 0), this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!this.kit, !!this.options.still || this.lazy);
   }
 
   /** The way to the sun, or to the moon at night. */

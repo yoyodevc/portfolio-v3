@@ -1,6 +1,7 @@
 // The sea behind a page. A still picture first (see styles.css), then, on devices with a graphics
 // card, the live scene fades in over it. Scrolling moves the camera; the page slides over the top.
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { gate } from '../lib/splash/gate.ts';
 import type { Sea } from '../lib/sea/scene.ts';
 import type { ShotName } from '../lib/sea/shots.ts';
 
@@ -75,8 +76,10 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
       if (gone || !canvas.current) return;
       let view: Sea;
       const stopped = () => { sea.current = null; root.removeAttribute('data-name'); root.style.removeProperty('--sky-ink'); setLive(false); };
-      try { view = await Sea.open(canvas.current, { shot, hour: want.current.hour, still, force, onStop: stopped }); } catch { return; }
+      gate.tell({ progress: 0.15 });
+      try { view = await Sea.open(canvas.current, { shot, hour: want.current.hour, still, force, covered: gate.covered, onProgress: (done) => gate.tell({ progress: 0.15 + 0.85 * done, ready: done >= 1 }), onStop: stopped }); } catch { gate.tell({ failed: true }); return; }
       if (gone) { view.dispose(); return; }
+      gate.whenOpen(() => view.uncover());
       if (want.current.hour !== undefined) view.setHour(want.current.hour, true);
       sea.current = view;
       if (force) (window as unknown as { __sea: Sea }).__sea = view; // for the tests
@@ -126,6 +129,7 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
         setLive(true);
         // The page's own name stays until the scene has faded in, or it would dip out of sight for a moment.
         const hand = () => { if (shows || gone || sea.current !== view) return; shows = true; if (named) root.setAttribute('data-name', 'live'); };
+        if (gate.covered) return hand();
         canvas.current?.addEventListener('transitionend', hand, { ...on, once: true }); addEventListener('scroll', hand, { ...on, once: true });
       };
       requestAnimationFrame(show);
@@ -134,7 +138,9 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
     // Everything people read comes first: wait for the page to finish, be on the screen (hence two frames) and go quiet.
     const idle = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => void start());
     const soon = () => requestAnimationFrame(() => requestAnimationFrame(idle));
-    if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true, signal: off.signal });
+    // Behind the splash there is nothing to disturb, so start as soon as the splash itself is on the screen.
+    if (gate.covered) requestAnimationFrame(() => setTimeout(() => void start()));
+    else if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true, signal: off.signal });
     return () => { gone = true; off.abort(); sea.current?.dispose(); sea.current = null; root.removeAttribute('data-name'); };
   }, [shot, over, end?.shot, end?.over, heading]);
 

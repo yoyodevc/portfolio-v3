@@ -1,0 +1,22 @@
+/* The splash of the home page. index.html decides whether it is shown at all, before the first paint. */
+.splash { display: none; }
+[data-splash] .splash { display: block; position: fixed; z-index: 100; inset: 0; overflow: clip; color: #fff; background: var(--sky) var(--wide-first, none) 50% / cover no-repeat; animation: enough 500ms 13s forwards; }
+@media (max-aspect-ratio: 4/5) { [data-splash] .splash { background-image: var(--tall-first, none); } }
+/* If the script never comes, the page still opens. */
+@keyframes enough { to { translate: 0 -100%; visibility: hidden; } }
+.splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The spar the sail hangs from. */
+.splash::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 14px; background: linear-gradient(#fff6 0, #fff0 30%, #0003), #d9a441; box-shadow: 0 6px 18px rgb(4 12 46 / 0.35); transition: translate 350ms 250ms ease-in; }
+/* The hem of the sail: a hint, and a line of stitches as long as the loading is far. */
+.hem { position: absolute; z-index: 1; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; min-height: 5.75rem; padding: 1.15rem var(--gutter) 0.9rem; background: var(--navy); transition: translate 480ms cubic-bezier(0.6, 0, 0.8, 0.4); }
+.hem::before { content: ''; position: absolute; left: 0; right: 0; top: 0.6rem; height: 3px; background: repeating-linear-gradient(90deg, var(--sun) 0 16px, transparent 0 25px); clip-path: inset(0 calc(100% - var(--sewn, 0) * 100%) 0 0); transition: clip-path 500ms ease-out; }
+/* Where a phone lets the page shine through under its own buttons. */
+.hem::after { content: ''; position: absolute; inset: 100% 0 auto; height: 30vh; background: inherit; }
+.hem p { font: 640 clamp(1.15rem, 1.9vw, 1.7rem)/1.2 var(--display); letter-spacing: -0.02em; text-wrap: balance; animation: turn 420ms var(--ease) both; }
+@keyframes turn { from { opacity: 0; translate: 0 0.5rem; } }
+.hem button { flex: none; min-height: 2.9rem; padding: 0.4rem 1.35rem; border: 2px solid rgb(255 255 255 / 0.75); border-radius: 99px; background: none; font-weight: 650; cursor: pointer; }
+.hem button:hover { background: #fff; border-color: #fff; color: var(--navy); }
+[data-splash='open'] .splash { background: none; pointer-events: none; }
+[data-splash='open'] .splash::before { translate: 0 -100px; }
+[data-splash='open'] .hem { translate: 0 130%; }
+[data-splash] .sea canvas { transition: none; }
