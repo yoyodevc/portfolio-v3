@@ -54,18 +54,22 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
       const r = Math.min(Math.max(me.ahead, 0) / fastest, 1.1) * 62; dot.current!.setAttribute('cy', (-r).toFixed(1));
       if (from.current !== null) { north.current!.style.display = ''; north.current!.setAttribute('transform', `rotate(${(deg(windward) - from.current).toFixed(1)})`); }
 
-      places.forEach(([x, z], i) => {
-        const far = v.gap(i), turn = wrap(me.yaw - heading(x - me.x, z - me.z)), flag = flags.current[i], pin = pins.current[i];
-        pin?.setAttribute('transform', `rotate(${deg(turn).toFixed(1)})`);
-        if (!flag) return;
-        const [px, py, ahead] = sea.project([x, 7.6, z]), half = flag.offsetWidth / 2, edge = half + 12, seen = ahead > 0 && px > -40 && px < W + 40;
+      const roof = W < 1200 && v.goal !== null ? 168 : 108, first = root.current?.dataset.open !== undefined && W > 768 ? 360 : 0, set: number[][] = []; // clear of the hint and of the engine's panel
+      // The flag of the place you sail to finds its spot first, the others make room for it.
+      for (const i of [0, 1, 2].sort((a, b) => Number(b === v.goal) - Number(a === v.goal))) {
+        const [x, z] = places[i], turn = wrap(me.yaw - heading(x - me.x, z - me.z)), flag = flags.current[i];
+        pins.current[i]?.setAttribute('transform', `rotate(${deg(turn).toFixed(1)})`);
+        if (!flag) continue;
+        const [px, py, ahead] = sea.project([x, 7.6, z]), wide = flag.offsetWidth, high = flag.offsetHeight, edge = wide / 2 + 12, seen = ahead > 0 && px > -40 && px < W + 40;
         // Out of view, the flag waits at the side you have to turn to.
-        const first = root.current?.dataset.open !== undefined && W > 768 ? 360 + edge : edge; // clear of the engine's panel
-        const left = seen ? clamp(px, first, W - edge) : turn > 0 ? W - edge : first, top = seen ? clamp(py, 88, H * 0.55) : H * (0.30 + i * 0.07);
-        flag.style.transform = `translate(${(left - half).toFixed(1)}px, ${(top - flag.offsetHeight).toFixed(1)}px)`;
+        const mid = seen ? clamp(px, first + edge, W - edge) : turn > 0 ? W - edge : first + edge, left = mid - wide / 2;
+        let top = (seen ? clamp(py, roof, H * 0.55) : H * 0.34) - high;
+        for (let n = 0; n < 3; n++) for (const [l, t, w] of set) if (v.at !== i && left < l + w + 6 && left + wide + 6 > l && Math.abs(top - t) < high + 6) top = t + high + 8;
+        if (v.at !== i) set.push([left, top, wide]);
+        flag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
         flag.dataset.side = seen ? '' : turn > 0 ? 'right' : 'left'; flag.style.opacity = v.at === i ? '0' : String(clamp(v.age - 2.2));
-        flag.style.pointerEvents = v.at === i ? 'none' : ''; flag.lastElementChild!.textContent = `${Math.round(far)} m`;
-      });
+        flag.style.pointerEvents = v.at === i ? 'none' : ''; flag.lastElementChild!.textContent = `${Math.round(v.gap(i))} m`;
+      }
       sound.current?.set(v.air.speed, me.ahead, v.splash);
       setNow((n) => (n.goal === v.goal && n.at === v.at && n.own === (v.goal === null) && n.loose === (v.hands.sheet !== undefined) ? n : { goal: v.goal, at: v.at, own: v.goal === null, loose: v.hands.sheet !== undefined }));
       draw.current?.(v);

@@ -16,8 +16,8 @@ export const seats: Seat[] = ['chase', 'deck', 'above'];
 /** Where the wind goes in the scene. It fills the sails the way they hang on the home page. */
 export const WIND: V2 = [-0.64, 0.768];
 const across: V2 = [-0.768, -0.64];
-/** Where the three projects lie, seen from the start: all of them can be reached without tacking. */
-export const places: V2[] = [[-62, -58], [-128, 8], [-88, -150]];
+/** Where the three projects lie. They stand across the wind, so every one can be reached from every other without tacking. */
+export const places: V2[] = [[-49, -68], [-119, -78], [-141, -148]];
 /** Close enough to look around. */
 export const NEAR = 17;
 
@@ -54,7 +54,11 @@ export class Voyage {
   private from: View | null = null;
   private eye: V2 = [0, 0];
 
-  constructor(readonly mine: Ship, along: Ship[], readonly marks: Ship[], fleet: Ship[]) {
+  readonly mine: Ship;
+  readonly marks: Ship[];
+
+  constructor(mine: Ship, along: Ship[], marks: Ship[], fleet: Ship[]) {
+    this.mine = mine; this.marks = marks;
     const vessel = (b: Boat): Vessel => ({ x: b.at[0], z: b.at[1], yaw: b.yaw, ahead: 1.2, slip: 0, turn: 0, boom: 0 });
     this.me = vessel(mine); this.gaze = mine.yaw;
     this.crew = along.map((ship, i) => ({ ship, v: vessel(ship), pilot: new Pilot(), lane: i ? -27 : 34, lead: i ? 16 : 66 }));
@@ -77,14 +81,15 @@ export class Voyage {
     // Gusts: a little more and less wind, and a little from the side.
     const gust = Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.61 + 1) * 0.3 + Math.sin(t * 1.37 + 2) * 0.2, veer = 0.09 * Math.sin(t * 0.17 + 0.6);
     this.air = { to: [WIND[0] * Math.cos(veer) - WIND[1] * Math.sin(veer), WIND[0] * Math.sin(veer) + WIND[1] * Math.cos(veer)], speed: clamp((wind * 30) / 3.6, 3.4, 11) * (1 + 0.16 * gust) };
-    const { me } = this, slow = this.goal !== null && this.gap(this.goal) < NEAR + 5;
+    const { me } = this, slow = this.goal !== null && this.gap(this.goal) < NEAR + me.ahead * 2.2;
 
     // Your boat. The rudder takes a moment to move, whoever holds it.
     const want = this.goal !== null && this.at === null ? this.pilot.steer(me, places[this.goal], this.air) : this.hands.rudder;
     this.rudder = mix(this.rudder, want, 1 - Math.exp(-dt * 7));
     const before = [me.x, me.z];
-    this.push = sail(me, { rudder: this.rudder, sheet: this.at !== null && !this.hands.rudder ? 1 : this.hands.sheet }, this.air, dt);
-    if (slow || (this.at !== null && !this.hands.rudder)) { const k = Math.exp(-dt * (this.at !== null ? 1.1 : 0.35)); me.ahead *= k; }
+    const lying = this.at !== null && !this.hands.rudder; // alongside a project the wind is let out of the sail
+    this.push = sail(me, { rudder: this.rudder, sheet: lying ? 1 : this.hands.sheet }, lying ? { ...this.air, speed: this.air.speed * 0.3 } : this.air, dt);
+    if (slow || lying) { const k = Math.exp(-dt * (this.at !== null ? 1.3 : 0.5)); me.ahead *= k; }
     this.log += Math.hypot(me.x - before[0], me.z - before[1]);
     const reached = places.findIndex((_, i) => this.gap(i) < NEAR);
     if (reached >= 0 && (this.goal === reached || this.goal === null) && this.at !== reached) { this.at = reached; this.seen.add(reached); if (this.goal === reached) this.goal = null; }
@@ -175,7 +180,7 @@ export class Voyage {
       const f = bow(me.yaw), s = starboard(me.yaw), eye = point(mine.m, [0.80, 0.50 + look[1] * 0.05, -0.16 * this.lean]);
       const head = turn - this.lean * 0.10, c = Math.cos(head), k = Math.sin(head), dir = [f[0] * c - s[0] * k, f[1] * c - s[1] * k];
       to = { eye, target: add(eye, [dir[0] * 10, -0.9 + look[1] * 2 - this.float.pitch * 4, dir[1] * 10]), fov: narrow ? 76 : 62 };
-    } else if (this.seat === 'above') to = { eye: along(turn, -20, 27 + look[1] * 5), target: along(turn * 0.4, 9, 0), fov: narrow ? 60 : 44 };
+    } else if (this.seat === 'above') to = { eye: along(turn, -21, 24 + look[1] * 5), target: along(turn * 0.4, 14, 0), fov: narrow ? 64 : 52 };
     else {
       const far = narrow ? 16.5 : 12.6, side = this.lean * (narrow ? 0.30 : 0.40);
       to = { eye: along(side + turn, -far, 3.5 + y * 0.5 - look[1] * 0.9), target: add(along(side * 0.1 + turn * 0.6, narrow ? 7 : 9, 1.5 + y * 0.3 + look[1] * 0.5), scale([starboard(this.gaze)[0], 0, starboard(this.gaze)[1]], -9.5 * this.over)), fov: narrow ? 58 : 44 };
