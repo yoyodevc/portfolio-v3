@@ -38,7 +38,7 @@ export type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation>
 type Afloat = Ship & { cloth?: Cloth; sheet?: WebGLTexture };
 type Made = { p: WebGLProgram; shaders: WebGLShader[] };
 /** Everything slow, done before the scene is put together. */
-type Before = { gl: WebGL2RenderingContext; trio: Made[]; more: Made[]; island: Island | null; sails: Map<number, Cloth> };
+type Before = { gl: WebGL2RenderingContext; programs: Program[]; island: Island | null; sails: Map<number, Cloth> };
 type Island = { land: ReturnType<typeof buildLand> extends Parts<infer T> ? T : never; wood: ReturnType<typeof plant> extends Parts<infer T> ? T : never };
 type Trio = Record<'sea' | 'rig' | 'sail' | 'land' | 'tree', Program>;
 /** What a trip needs besides the scene. Downloaded only when someone goes sailing. */
@@ -149,17 +149,20 @@ export class Sea {
     const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)) } : null; tell(0.25);
     const sails = await hoist(shots[options.shot], canvas.clientWidth / canvas.clientHeight); tell(0.35);
     await made(gl, [...trio, ...more], (done) => tell(0.35 + 0.4 * done));
-    return new Sea(canvas, options, { gl, trio, more, island, sails });
+    // Reading a finished program still takes the browser a moment. One at a time, with a breath in between.
+    const programs: Program[] = []; for (const m of [...trio, ...more]) { programs.push(finish(gl, m)); await new Promise((r) => setTimeout(r, 4)); }
+    if (gl.isContextLost()) throw new Error('context lost');
+    return new Sea(canvas, options, { gl, programs, island, sails });
   }
 
   constructor(private canvas: HTMLCanvasElement, private options: Options, before?: Before) {
-    const gl = before?.gl ?? context(canvas, options.force), [name, light, clouds] = (before?.more ?? extras(gl)).map((m) => finish(gl, m));
+    const gl = before?.gl ?? context(canvas, options.force), [sea, rig, sail, land, tree, name, light, clouds] = before?.programs ?? [...starts(gl), ...extras(gl)].map((m) => finish(gl, m));
     this.gl = gl; if (before) this.sails = before.sails;
     this.shot = shots[options.shot];
     this.hour = this.wantHour = options.hour ?? this.shot.hour ?? manilaHour();
     this.sky = skyAt(this.hour);
     this.ink = this.sky.ink;
-    this.plain = this.finishAll(before?.trio ?? starts(gl));
+    this.plain = { sea, rig, sail, land, tree };
     this.more = { name, light };
     this.empty = gl.createVertexArray();
     this.clouds = new Clouds(gl, clouds, canvas.clientWidth < 700);
@@ -237,6 +240,7 @@ export class Sea {
   press(x: number, y: number): boolean {
     const hit = this.hit(x, y);
     if (hit) { const at = point(hit.boat.m, hit.boat.cloth!.grab(hit.u, hit.v)); this.held = { boat: hit.boat, far: dot(sub(at, this.eye), this.ray(x, y).dir) }; return true; }
+    if (!this.basis.length) return false; // nothing has been drawn yet
     const { eye, dir } = this.ray(x, y);
     if (dir[1] < -0.005) { const k = -eye[1] / dir[1]; if (k < 90) this.rings = [{ x: eye[0] + dir[0] * k, z: eye[2] + dir[2] * k, age: 0, force: 0.30 }, ...this.rings].slice(0, 6); }
     return false;
@@ -627,7 +631,7 @@ export class Sea {
   private ray(x: number, y: number) { const [r, u, f] = this.basis; return { eye: this.eye, dir: norm(add(add(f, scale(r, x * this.tan * this.aspect)), scale(u, y * this.tan))) }; }
   /** The nearest simulated sail under the pointer, and where on it. */
   private hit(x: number, y: number) {
-    if (this.progress > 0.35 || this.kit) return null;
+    if (this.progress > 0.35 || this.kit || !this.basis.length) return null;
     const { eye, dir } = this.ray(x, y), [bl, br, tr, tl] = SAIL, flat = norm(cross(sub(br, bl), sub(tl, bl)));
     for (const boat of [...this.near].reverse()) {
       const e = unmodel(boat.m, eye, true), d = unmodel(boat.m, dir, false), k = dot(sub(bl, e), flat) / dot(d, flat);
