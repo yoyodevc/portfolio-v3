@@ -50,7 +50,9 @@ export default function Engine({ sea, trip, draw }: { sea: Sea; trip: Voyage; dr
         g.style.display = w1 > 0.5 && w2 > 0.5 && far > 12 ? '' : 'none';
         const angle = Math.atan2(y2 - y1, x2 - x1), [line, tip, words] = g.children; for (const [k, val] of [['x1', x1], ['y1', y1], ['x2', x2 - Math.cos(angle) * 9], ['y2', y2 - Math.sin(angle) * 9]] as const) line.setAttribute(k, val.toFixed(1));
         tip.setAttribute('transform', `translate(${x2.toFixed(1)} ${y2.toFixed(1)}) rotate(${((angle * 180) / Math.PI).toFixed(1)})`);
-        const end = name === 'wind' ? [x1, y1] : [x2, y2]; words.setAttribute('x', end[0].toFixed(1)); words.setAttribute('y', (end[1] + (name === 'wind' || Math.sin(angle) > 0.2 ? 24 : -10)).toFixed(1)); words.textContent = label;
+        // The label stands past the point of its arrow, or before the tail of the wind.
+        const way = name === 'wind' ? -1 : 1, [ex, ey] = name === 'wind' ? [x1, y1] : [x2, y2], c = Math.cos(angle) * way;
+        words.setAttribute('x', (ex + c * 14).toFixed(1)); words.setAttribute('y', (ey + Math.sin(angle) * way * 20 + 5).toFixed(1)); words.setAttribute('text-anchor', c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle'); words.textContent = label;
       }
       if (n++ % 12) return;
       const { facts } = sea, put = (k: string, s: string) => { const el = cells.current[k]; if (el) el.textContent = s; }, usual = times.slice().sort((a, b) => a - b)[times.length >> 1];
@@ -79,7 +81,7 @@ export default function Engine({ sea, trip, draw }: { sea: Sea; trip: Voyage; dr
     <>
       <div className="split" style={{ left: `${split * 100}%` }} role="slider" tabIndex={0} aria-label="Where the working starts to show" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(split * 100)} onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={slide} onKeyDown={nudge}><i /></div>
       <svg className="forces" aria-hidden="true" style={{ clipPath: `inset(0 0 0 ${split * 100}%)` }}>
-        {forces.map((f) => <g key={f} ref={(el) => { lines.current[f] = el; }} className={f}><line /><path d="M0 0L-13-6V6Z" /><text textAnchor="middle" /></g>)}
+        {forces.map((f) => <g key={f} ref={(el) => { lines.current[f] = el; }} className={f}><line /><path d="M0 0L-13-6V6Z" /><text /></g>)}
       </svg>
       <section className="engine" aria-label="Inside the engine" data-tab={tab}>
         <div className="tabs" role="tablist">

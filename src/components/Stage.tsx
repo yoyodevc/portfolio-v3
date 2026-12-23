@@ -75,7 +75,7 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
 
     const typing = (e: Event) => (e.target as Element).matches?.('input, textarea, [role=slider], select');
     addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); leave.current(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); if ((e.target as Element).matches('textarea')) root.current?.focus(); else leave.current(); return; } // out of the code first
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (keys[key]) { e.preventDefault(); held.current.add(key); }

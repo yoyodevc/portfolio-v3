@@ -9,7 +9,8 @@
     "dev": "npm run images && vite",
     "build": "npm run images && tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "preview": "vite preview",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@fontsource-variable/familjen-grotesk": "^5.3.1",

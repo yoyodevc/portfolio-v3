@@ -209,7 +209,7 @@ export class Sea {
     v.leaveFrom({ eye, target, fov: FOV });
     // The hulls in the order the water needs them: yours first.
     this.near = [v.mine, ...this.near.filter((b) => b !== v.mine), ...v.marks] as Afloat[];
-    this.kit = kit; this.split = 1;
+    this.kit = kit; this.split = 1; this.lazy = false; this.play();
   }
   /** Back to the page. The boats return to their places. */
   ashore() {

@@ -144,7 +144,7 @@ export default function Home() {
               {isTodo(site.email)
                 ? <span className="btn">Email me <Txt text={site.email} /></span>
                 : <a className="btn" href={`mailto:${site.email}`}><span>Email me</span></a>}
-              <a className="btn helm" href="#sail" data-on={live || undefined} onPointerEnter={() => { void load(); void sea.current?.view()?.warm('sailing'); }}><Vinta /> <span>Sail this boat</span></a>
+              <a className="btn helm" href="#sail" data-on={live || undefined} onPointerEnter={() => { void load(); void sea.current?.view()?.warm('sailing'); }}><Vinta /> <span>Sail<span className="more"> this boat</span></span></a>
             </p>
           </div>
           <SkyCard sea={sea} />

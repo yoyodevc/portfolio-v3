@@ -45,7 +45,8 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
     setWeather(...w) { want.current.weather = w; sea.current?.setWeather(...w); },
     view: () => sea.current,
   }), []);
-  useEffect(() => onLive?.(live), [live, onLive]);
+  // Someone who asked for less motion gets still pictures, and those can't sail.
+  useEffect(() => onLive?.(live && !matchMedia('(prefers-reduced-motion: reduce)').matches), [live, onLive]);
 
   useEffect(() => {
     const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, off = new AbortController(), on = { signal: off.signal, passive: true };

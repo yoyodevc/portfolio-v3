@@ -116,6 +116,7 @@
   .tabs button:last-child { display: none; }
   .engine canvas { height: 1.8rem; }
 }
+@media (max-height: 50rem) { .stage:has(.engine[data-tab='code']) .log { display: none; } }
 /* Alongside a project its card takes this place. */
 .stage:has(.pier > div) .insets { display: none; }
 @media (max-width: 70rem), (max-height: 40rem) { .insets { display: none; } }
