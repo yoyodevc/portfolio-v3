@@ -5,9 +5,9 @@
 // bending a little at each step, so it can swing, ripple and fold over without ever stretching.
 // It runs in a worker where the browser can do that, so it keeps moving while the page is busy.
 import { linear } from '../sea/boats.ts';
-import type { Stripe } from './print.ts';
+import { stripes } from './stripes.ts';
 
-export type Start = { canvas: OffscreenCanvas | HTMLCanvasElement; print: ImageBitmap; stripes: Stripe[]; width: number; height: number; ratio: number; light: [number, number, number]; force?: boolean };
+export type Start = { canvas: OffscreenCanvas | HTMLCanvasElement; width: number; height: number; ratio: number; light: [number, number, number]; force?: boolean };
 export type Order = { progress: number } | { go: true };
 /** up: the first picture is there. down: the whole sail is. gone: the wind has taken it. */
 export type News = 'up' | 'down' | 'gone' | 'no';
@@ -27,18 +27,26 @@ vec3 place(float x, float s, float v, float g){ vec3 p=vec3(x,.5+.09,0.); float 
   p.z+=(.013*sin(x*23.+s*2.6+t*.9)+.0075*sin(x*47.-s*4.-t*1.3)+.004*sin(x*88.+s*7.+t))*(.45+s); p.x+=g*g*s*.22; p.y+=g*g*g*.5; return p; }
 void main(){ int i=gl_InstanceID; id=i; float x=mix(ends[i].x,ends[i].y,a.x), s=a.y*len[i], v=pace[i], g=off[i];
   vec3 p=place(x,s,v,g), px=place(x+.01,s,v,g)-p, ps=place(x,s+.01,v,g)-p;
-  at=p; n=normalize(cross(ps,px)); m=vec3(x/wide+.5,len[i]-s-spare,len[i]-s); side=(x-real[i].x)/(real[i].y-real[i].x);
+  at=p; n=normalize(cross(ps,px)); m=vec3(x,len[i]-s-spare,len[i]-s); side=(x-real[i].x)/(real[i].y-real[i].x);
   gl_Position=vec4(p.x/(wide*.5)*D,p.y*2.*D,-p.z*.35*(D-p.z),D-p.z); }`;
 const F = `#version 300 es
-precision highp float; precision highp int; in vec3 at, n, m; in float side; flat in int id; out vec4 o; uniform vec3 colour[${MOST}], light; uniform vec2 real[${MOST}]; uniform sampler2D words; uniform float tip, wide;
+precision highp float; precision highp int; in vec3 at, n, m; in float side; flat in int id; out vec4 o; uniform vec3 colour[${MOST}], thread[${MOST * 2}], light; uniform vec2 real[${MOST}]; uniform int pattern[${MOST}]; uniform float tip;
 float hash(vec2 q){ vec3 v=fract(q.xyx*.1031); v+=dot(v,v.yzx+33.33); return fract((v.x+v.y)*v.z); }
 float noise(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+float soft; float in_(float d){ return smoothstep(soft,-soft,d); }
+// The pattern of a strip. x goes from -1 to 1 across it, y up it in the same measure.
+vec3 weave(vec3 c, vec2 q, int kind, vec3 a, vec3 b){ float x=abs(q.x); soft=max(length(fwidth(q))*.7,.004);
+  if(kind==1){ float y=mod(q.y,2.6)-1.3, d=x+abs(y)*.78, e=x+abs(abs(y)-1.3)*1.5; c=mix(c,a,in_(d-.80)); c=mix(c,colour[id],in_(d-.56)); c=mix(c,b,in_(d-.30)); c=mix(c,b,in_(e-.20)); }
+  if(kind==2){ float y=mod(q.y-x*.9,1.7); c=mix(c,a,in_(abs(y-.42)-.17)); c=mix(c,b,in_(abs(y-.98)-.075)); }
+  if(kind==3){ float y=mod(q.y,.8)-.4; c=mix(c,a,in_(abs(y)*1.25-(x-.46))*in_(x-.93)); c=mix(c,b,in_(abs(x-.955)-.02)); float z=mod(q.y+.4,1.6)-.8; c=mix(c,b,in_(x+abs(z)*.8-.24)); }
+  if(kind==4){ float y=mod(q.y,2.2)-1.1, d=x*1.05+abs(y); c=mix(c,a,in_(abs(d-.98)-.07)); c=mix(c,b,in_(abs(d-.68)-.10)); c=mix(c,a,in_(d-.30)); }
+  return c; }
 void main(){
   // A strip ends in a point, as on a pennant.
   float across=real[id].y-real[id].x, end=m.z-tip*min(abs(2.*side-1.),1.); if(end<0.) discard;
-  vec3 c=colour[id]; float ink=m.y>0.&&m.y<1.?texture(words,vec2(m.x,1.-m.y)).a:0.; c=mix(c,vec3(.965,.955,.92),ink);
+  vec3 c=weave(colour[id],vec2(side*2.-1.,(m.y+.5*across)*2./across),pattern[id],thread[id*2],thread[id*2+1]);
   vec3 eye=normalize(vec3(0.,0.,1.7)-at), k=normalize(n); float front=sign(dot(k,eye)); k*=front;
-  vec2 th=vec2(m.x*wide,m.y)*vec2(760.,900.); float slub=noise(vec2(th.x*.05,th.y*.55))*.6+noise(vec2(th.x*.6,th.y*.04))*.4-.5;
+  vec2 th=m.xy*vec2(760.,900.); float slub=noise(vec2(th.x*.05,th.y*.55))*.6+noise(vec2(th.x*.6,th.y*.04))*.4-.5;
   k=normalize(k+vec3(noise(th*.045)-.5,noise(th*.045+9.)-.5,0.)*.16);
   vec3 sun=normalize(vec3(-.55,.62,.75)); float lit=dot(k,sun), day=smoothstep(-.35,1.,lit), behind=clamp(dot(-k,normalize(vec3(.2,.35,-.9))),0.,1.);
   vec3 r=c*(vec3(.24,.27,.36)+light*pow(day,2.1)*1.22); r+=c*c*light*behind*behind*(front>0.?.10:.55); // sun through the cloth
@@ -50,7 +58,7 @@ void main(){
 
 const ease = (x: number) => Math.min(Math.max(x, 0), 1);
 
-export function hang({ canvas, print, stripes, width, height, ratio, light, force }: Start, tell: (news: News) => void) {
+export function hang({ canvas, width, height, ratio, light, force }: Start, tell: (news: News) => void) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: !force }) as WebGL2RenderingContext | null;
   if (!gl) throw new Error('WebGL 2 is not available');
   const p = gl.createProgram();
@@ -63,15 +71,13 @@ export function hang({ canvas, print, stripes, width, height, ratio, light, forc
   for (let j = 0; j < DOWN; j++) for (let i = 0; i < ACROSS; i++) { const a = j * (ACROSS + 1) + i, b = a + ACROSS + 1; order.push(a, a + 1, b, b, a + 1, b + 1); }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grid), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order), gl.STATIC_DRAW);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, print); gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   // The height of the screen is 1. The outer stripes reach past its sides, so no gap opens when the cloth swings.
   const wide = width / height, last = stripes.length - 1, tip = Math.min(0.09, (stripes[0].x1 - stripes[0].x0) * wide * 0.5), full = 1.09 + tip * 2 + 0.05; // a little more than the screen
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); gl.viewport(0, 0, canvas.width, canvas.height);
   gl.uniform2fv(u('ends'), stripes.flatMap((s, i) => [(i ? s.x0 : -0.12) * wide - wide / 2, (i < last ? s.x1 : 1.12) * wide - wide / 2]));
   gl.uniform2fv(u('real'), stripes.flatMap((s) => [s.x0 * wide - wide / 2, s.x1 * wide - wide / 2]));
-  gl.uniform3fv(u('colour'), stripes.flatMap((s) => linear(s.colour))); gl.uniform3fv(u('light'), light); gl.uniform1f(u('wide'), wide); gl.uniform1f(u('tip'), tip); gl.uniform1f(u('spare'), full - 1.09);
+  gl.uniform3fv(u('colour'), stripes.flatMap((s) => linear(s.colour))); gl.uniform3fv(u('thread'), stripes.flatMap((s) => s.threads.flatMap(linear))); gl.uniform1iv(u('pattern'), stripes.map((s) => s.pattern)); gl.uniform3fv(u('light'), light); gl.uniform1f(u('wide'), wide); gl.uniform1f(u('tip'), tip); gl.uniform1f(u('spare'), full - 1.09);
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
 
   // Each stripe comes down on its own spring, some a little ahead of the others.

@@ -6,7 +6,7 @@
 
 ## What you can do
 
-- **Wait, but not for long.** The home page opens with a sail coming down in front of it. It is printed with the three projects and the award, and it comes down exactly as far as the sea behind it has loaded. A hint at the bottom says what to try. When the water moves, the wind takes the sail away.
+- **Wait, but not for long.** The home page opens with a sail coming down in front of it. It comes down as the sea behind it loads. A hint at the bottom says what to try. When the water moves, the wind takes the sail away.
 - **Look.** Scroll and the camera climbs over the fleet. Take hold of a sail and pull. Click the water.
 - **Sail.** Press Sail this boat and a boat is yours, on the same page. The crew sails it to the projects until you take the tiller with the arrow keys, a drag or a tap. Three moored boats are the three case studies, and you can land on the island.
 - **Look inside.** Slide a line across the screen to see the same frame without its paint: the mesh, the forces on the sail, the mirror picture, the wake and the cloth. The wave code can be changed on the spot, and the water changes with it.
@@ -32,7 +32,7 @@
 
 - About 40 kB of code after compression for the sea, the boats, the clouds, the island and the cloth, plus 6 kB for the picture of the reef. Another 14 kB comes in when someone starts to sail. No 3D library and no 3D model files.
 - The page works without any of it. The first paint is a 28 pixel wide blur of the sea that sits in the HTML (under 450 characters per picture), then comes a still picture for the hour, taken from the same code. The live scene loads after everything else and only starts with a real graphics card. The page's own heading stays until the scene has faded in, so the name never dips.
-- The sail of the splash is drawn in a worker, so it keeps moving while the page is busy. It isn't simulated: each point is found by walking down the cloth from the top and bending a little at every step, so it swings and folds over without stretching. About 6 kB.
+- The sail of the splash is drawn in a worker, so it keeps moving while the page is busy. It isn't simulated: each point is found by walking down the cloth from the top and bending a little at every step, so it swings and folds over without stretching. About 3 kB after compression.
 - Behind the splash the scene draws no pictures at all, only what has to be ready. That makes the wait shorter than it was without a splash.
 - The splash is shown on the first look at the home page and when it is loaded again from the top. Skip, any key or a scroll opens the page at once, and after 9 seconds it opens by itself. It is left out with reduced motion, for links to a part of the page, and where WebGL is missing. If the script never arrives, the stylesheet opens the page.
 - Shader programs are made side by side, and long sums stop every few milliseconds, so the page can be scrolled while the scene gets ready.

@@ -1,11 +1,9 @@
-// The first thing on the home page: a sail that comes down while the sea behind it gets ready, printed
-// with what there is to see here. When the water moves, the wind takes the sail away. The page underneath
-// is there all along, so nobody has to wait: Skip, a key or a scroll opens it at once.
+// The first thing on the home page: a sail that comes down while the sea behind it gets ready, with a hint
+// on its hem. When the water moves, the wind takes the sail away. The page underneath is there all along,
+// so nobody has to wait: Skip, a key or a scroll opens it at once.
 import { useEffect, useRef, useState } from 'react';
-import { award } from '../lib/content.ts';
 import { gate } from '../lib/splash/gate.ts';
 import type { News, Order, Start } from '../lib/splash/sail.ts';
-import { work } from '../lib/work.ts';
 import './splash.css';
 
 /** What you can do on the first screen. The first one matters most: many people will only see that one. */
@@ -15,14 +13,13 @@ const hints = [
   'Drag the sun to change the hour.',
   'The wind is the real wind in Zamboanga City.',
 ];
-const words = [...work.map((w) => ({ title: w.title, text: w.summary })), award];
 /** Nobody waits longer than this, in milliseconds since the page was asked for. */
 const PATIENCE = 9000;
 /** The light on the cloth at each hour. */
 const lights: Record<string, [number, number, number]> = { dawn: [1, 0.86, 0.84], day: [1, 0.97, 0.9], gold: [1.04, 0.9, 0.7], dusk: [1, 0.74, 0.62], night: [0.62, 0.7, 0.98] };
 
 export default function Splash() {
-  const canvas = useRef<HTMLCanvasElement>(null), spare = useRef<HTMLCanvasElement>(null), hem = useRef<HTMLDivElement>(null), skip = useRef<() => void>(undefined);
+  const canvas = useRef<HTMLCanvasElement>(null), spare = useRef<HTMLCanvasElement>(null), skip = useRef<() => void>(undefined);
   const [there, setThere] = useState(true), [hint, setHint] = useState(0);
 
   useEffect(() => {
@@ -54,14 +51,14 @@ export default function Splash() {
 
     // The cloth is drawn away from the page's own work, so it doesn't stop while the sea is being built.
     void (async () => {
-      const [{ print, stripes }] = await Promise.all([import('../lib/splash/print.ts'), document.fonts.load("700 80px 'Familjen Grotesk Variable'"), document.fonts.load("620 20px 'Hanken Grotesk Variable'")]);
+      await Promise.resolve(); // React may still take this back at once, see StrictMode
       if (going || over || !canvas.current || !spare.current) return;
       const { clientWidth: width, clientHeight: height } = canvas.current, force = new URLSearchParams(location.search).get('sea') === 'force';
-      const start = async (): Promise<Omit<Start, 'canvas'>> => ({ print: await createImageBitmap(print(words, width, height, hem.current!.offsetHeight)), stripes, width, height, ratio: Math.min(devicePixelRatio || 1, 2), light: lights[root.dataset.sky ?? ''] ?? lights.day, force });
+      const first: Omit<Start, 'canvas'> = { width, height, ratio: Math.min(devicePixelRatio || 1, 2), light: lights[root.dataset.sky ?? ''] ?? lights.day, force };
       const now = { progress: Number(root.style.getPropertyValue('--sewn')) };
       const here = async () => {
         try {
-          const { hang } = await import('../lib/splash/sail.ts'), first = await start(); if (going) return;
+          const { hang } = await import('../lib/splash/sail.ts'); if (going || over) return;
           const sail = hang({ ...first, canvas: spare.current! }, hear); give = sail.order; stop = sail.stop; give(now);
         } catch { /* the hem and its line of stitches are enough */ }
       };
@@ -69,9 +66,8 @@ export default function Splash() {
       const worker = new Worker(new URL('../lib/splash/worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<News>) => { if (data === 'no') { give = undefined; worker.terminate(); void here(); } else hear(data); };
       worker.onerror = () => hear('gone');
-      const first = await start(); if (going) { worker.terminate(); return; }
       const away = canvas.current.transferControlToOffscreen();
-      worker.postMessage({ ...first, canvas: away } satisfies Start, [away, first.print]);
+      worker.postMessage({ ...first, canvas: away } satisfies Start, [away]);
       give = (o) => worker.postMessage(o); stop = () => worker.terminate(); give({ progress: Number(root.style.getPropertyValue('--sewn')) });
     })();
 
@@ -91,7 +87,7 @@ export default function Splash() {
     <div className="splash">
       <canvas ref={canvas} aria-hidden="true" />
       <canvas ref={spare} aria-hidden="true" />
-      <div className="hem" ref={hem}>
+      <div className="hem">
         <p key={hint}>{hints[hint]}</p>
         <button type="button" onClick={() => skip.current?.()}>Skip</button>
       </div>

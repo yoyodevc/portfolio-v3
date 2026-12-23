@@ -30,7 +30,7 @@ Screenshots: put the image in `public/images/<case-study>/` and set `screenshot.
 
 The sea: the page opens on a small blur that `scripts/prerender.mjs` makes from the still picture in `public/sea/`, then shows that picture, and the live scene fades in over it. If you change anything in `src/lib/sea/`, run `npm run stills` and commit the new pictures, or the page will jump when the live scene takes over. To see the live scene on a computer without a graphics card, add `?sea=force` to the address.
 
-The splash: `src/components/Splash.tsx` has the hints and the longest wait, `src/lib/splash/print.ts` has the stripes and what is printed on them. The words come from the case studies and `src/lib/content.ts`. To see it again in the same tab, reload the home page from the top.
+The splash: `src/components/Splash.tsx` has the hints and the longest wait, `src/lib/splash/stripes.ts` has the stripes and their patterns. To see it again in the same tab, reload the home page from the top.
 
 Great Santa Cruz Island comes from satellite data. `scripts/island.py` turned it into `src/lib/sea/coast.ts` and `reef.webp`, which are in the repository, so the build doesn't need Python. Keep these credits if you reuse them: contains modified Copernicus Sentinel data 2022-2026; tree heights by Meta and the World Resources Institute, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

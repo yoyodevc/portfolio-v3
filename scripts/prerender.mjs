@@ -15,7 +15,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const fonts = (await readdir('dist/assets')).filter((f) => /^(familjen|hanken)-grotesk-latin-wght-normal-.*\.woff2$/.test(f));
 
 const chunks = await readdir('dist/assets'), main = chunks.find((f) => /^scene-.*\.js$/.test(f));
-const scene = [main, ...[...(await readFile(`dist/assets/${main}`, 'utf8')).matchAll(/from["']\.\/([\w.-]+\.js)["']/g)].map((m) => m[1]), chunks.find((f) => /^print-.*\.js$/.test(f))].filter(Boolean);
+const scene = [main, ...[...(await readFile(`dist/assets/${main}`, 'utf8')).matchAll(/from["']\.\/([\w.-]+\.js)["']/g)].map((m) => m[1])];
 
 const tiny = async (name) => `url(data:image/webp;base64,${(await sharp(`public/sea/${name}.webp`).resize(28).webp({ quality: 40, effort: 6 }).toBuffer()).toString('base64')})`;
 
