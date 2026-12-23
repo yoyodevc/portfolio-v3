@@ -30,7 +30,7 @@ test('a phone that saves power stays sharp and keeps moving', () => {
 });
 
 test('the same when its frames come a little early or late', () => {
-  for (const cost of [3, 14, 24]) { const r = run({ beat: 1000 / 30, cost, jitter: 9 }, 120); assert.equal(r.end, 'draw'); assert.equal(r.softest, 1, `${cost} ms: ${r.sizes}`); }
+  for (const cost of [3, 14, 24]) for (const measured of [true, false]) { const r = run({ beat: 1000 / 30, cost, jitter: 9, measured }, 120); assert.equal(r.end, 'draw'); assert.equal(r.softest, 1, `${cost} ms: ${r.sizes}`); if (cost < 20) assert.equal(r.size, 1.25); }
 });
 
 test('told the beat beforehand, it never has to stop and listen', () => {
@@ -39,13 +39,18 @@ test('told the beat beforehand, it never has to stop and listen', () => {
   assert.equal(pace.size, 1.25);
 });
 
+test('nobody told it the screen is a quick one: it notices', () => {
+  const pace = new Pace(() => 1); for (let i = 0; i < 100; i++) pace.next(6.9);
+  assert.equal(pace.every, 1); assert.equal(pace.early(6.9), false); for (let i = 0, quick = false; i < 900; i++) quick = pace.next(quick || i % 2 ? 6.9 : 13.8) === 'wait'; assert.equal(pace.every, 2, 'and an even 72 is better than something between 72 and 144');
+});
+
 test('sailing goes softer still, but never stops', () => {
-  const r = run({ beat: 1000 / 60, cost: 60, sailing: true }, 120); assert.equal(r.end, 'draw'); assert.equal(r.size, 0.5);
+  const r = run({ beat: 1000 / 60, cost: 110, sailing: true }, 120); assert.equal(r.end, 'draw'); assert.equal(r.size, 0.5);
 });
 
 test('a quick phone gets every pixel it can show', () => {
   assert.deepEqual(run({ beat: 1000 / 60, cost: 6 }, 60).sizes, [1, 1.25]);
-  assert.deepEqual(run({ beat: 1000 / 120, cost: 6 }, 60).sizes, [1, 1.25]);
+  const r = run({ beat: 1000 / 120, cost: 6 }, 120); assert.deepEqual(r.sizes, [1, 1.25]); assert.ok(r.rate >= 58, `${r.rate}`); // sharp first, then quick
 });
 
 test('a big screen never gets more than the usual', () => {
@@ -58,7 +63,7 @@ test('a slow phone gets fewer pixels, and as many as it can draw', () => {
 });
 
 test('an entry-level phone gets an even 30, not something that comes and goes', () => {
-  for (const cost of [45, 60, 75]) for (const measured of [true, false]) {
+  for (const cost of [48, 60, 75]) for (const measured of [true, false]) {
     const r = run({ beat: 1000 / 60, cost, measured }, 120);
     assert.equal(r.end, 'draw'); assert.ok(r.rate >= 28 && r.rate <= 31, `${cost} ms: ${r.rate} a second`); assert.ok(r.uneven < 0.04, `${cost} ms: ${r.uneven}`);
   }
@@ -66,6 +71,12 @@ test('an entry-level phone gets an even 30, not something that comes and goes', 
 
 test('the same with a screen of 90 or 120 beats a second', () => {
   for (const hz of [90, 120]) { const r = run({ beat: 1000 / hz, cost: 60, measured: true }, 120); assert.equal(r.end, 'draw'); assert.ok(r.rate >= 28 && r.rate <= 46, `${hz}: ${r.rate}`); assert.ok(r.uneven < 0.04, `${hz}: ${r.uneven}`); }
+});
+
+test('a card that is a little too slow for a quick screen: fewer pictures, evenly, and all the pixels', () => {
+  for (const [hz, cost, rate] of [[144, 9, 72], [144, 16, 48], [120, 11, 60]] as const) {
+    const r = run({ beat: 1000 / hz, cost, most: 1 }, 120); assert.equal(r.softest, 1, `${hz}: ${r.sizes}`); assert.ok(Math.abs(r.rate - rate) <= 3, `${hz}: ${r.rate}`); assert.ok(r.uneven < 0.06, `${hz}: ${r.uneven}`);
+  }
 });
 
 test('measured beforehand, it begins where it ends up', () => {

@@ -39,7 +39,7 @@ export type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation>
 type Afloat = Ship & { cloth?: Cloth; sheet?: WebGLTexture };
 type Made = { p: WebGLProgram; shaders: WebGLShader[] };
 /** Everything slow, done before the scene is put together. */
-type Before = { gl: WebGL2RenderingContext; programs: Program[]; island: Island | null; sails: Map<number, Cloth> };
+type Before = { gl: WebGL2RenderingContext; programs: Program[]; island: Island | null; sails: Map<number, Cloth>; /** The times between frames in the meantime. */ gaps: number[] };
 type Island = { land: ReturnType<typeof buildLand> extends Parts<infer T> ? T : never; wood: ReturnType<typeof plant> extends Parts<infer T> ? T : never; leaves: HTMLCanvasElement };
 type Trio = Record<'sea' | 'rig' | 'sail' | 'land' | 'tree', Program>;
 /** What a trip needs besides the scene. Downloaded only when someone goes sailing. */
@@ -47,6 +47,12 @@ export type Kit = { voyage: Voyage; ripples?: Ripples; spray: Spray };
 /** One of the engine's own pictures, and where on the screen to put it, in CSS pixels. */
 export type Inset = { kind: 'mirror' | 'wake' | 'cloth'; x: number; y: number; w: number; h: number };
 
+/** Writes down the times between frames until it is stopped, or has plenty. */
+function beats() {
+  const gaps: number[] = []; let before = 0, on = true;
+  const beat = (now: number) => { if (before) gaps.push(now - before); before = now; if (on && gaps.length < 300) requestAnimationFrame(beat); };
+  requestAnimationFrame(beat); return { gaps, stop() { on = false; } };
+}
 /** The colours of a boat as the card wants them. They never change, so once is enough. */
 const dressed = new WeakMap<Boat, { trim: Float32Array; cols: Float32Array; stops: Float32Array }>();
 function dress(b: Boat) {
@@ -135,7 +141,7 @@ export class Sea {
   private last = 0;
   private owed = 0;
   private time = 4;
-  private pace = new Pace(() => (this.canvas.clientWidth < 700 ? Math.min(devicePixelRatio || 1, 2.5) / Math.min(devicePixelRatio || 1, 2) : 1));
+  private pace: Pace;
   private tan = TAN;
   private kit: Kit | null = null;
   /** From where on the screen the working shows: 0 is all of it, 1 is none. */
@@ -153,18 +159,21 @@ export class Sea {
   /** Makes the scene without holding up the page: the card's programs are made side by side, and long sums are done in small parts. */
   static async open(canvas: HTMLCanvasElement, options: Options): Promise<Sea> {
     const gl = context(canvas, options.force), trio = starts(gl), more = extras(gl), share = canvas.clientWidth < 700 ? 0.7 : 1, tell = options.onProgress ?? (() => {});
+    // Nothing is drawn yet, so the time between frames is the beat of the screen itself.
+    const { gaps, stop } = beats();
     const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)), leaves: await gently(drawLeaves(share < 1 ? 256 : 512)) } : null; tell(0.25);
     const sails = await hoist(shots[options.shot], canvas.clientWidth / canvas.clientHeight); tell(0.35);
     await made(gl, [...trio, ...more], (done) => tell(0.35 + 0.4 * done));
     // Reading a finished program still takes the browser a moment. One at a time, with a breath in between.
     const programs: Program[] = []; for (const m of [...trio, ...more]) { programs.push(finish(gl, m)); await new Promise((r) => setTimeout(r, 4)); }
     if (gl.isContextLost()) throw new Error('context lost');
-    return new Sea(canvas, options, { gl, programs, island, sails });
+    stop(); return new Sea(canvas, options, { gl, programs, island, sails, gaps });
   }
 
   constructor(private canvas: HTMLCanvasElement, private options: Options, before?: Before) {
     const gl = before?.gl ?? context(canvas, options.force), [sea, rig, sail, land, tree, name, light, clouds] = before?.programs ?? [...starts(gl), ...extras(gl)].map((m) => finish(gl, m));
     this.gl = gl; if (before) this.sails = before.sails;
+    this.pace = new Pace(() => (canvas.clientWidth < 700 ? Math.min(devicePixelRatio || 1, 2.5) / Math.min(devicePixelRatio || 1, 2) : 1)); if (before) this.pace.hear(before.gaps, 0.25);
     this.shot = shots[options.shot];
     this.hour = this.wantHour = options.hour ?? this.shot.hour ?? manilaHour();
     this.sky = skyAt(this.hour);
@@ -365,6 +374,7 @@ export class Sea {
     const gap = this.last ? now - this.last : 16, dt = Math.min(gap, 400);
     if (this.last && this.pace.early(gap)) return this.play();
     this.last = now;
+    if (this.complete && !this.timed && !this.try()) return this.stop();
     if (!this.options.force && (gap < 700 || this.busy())) {
       const size = this.pace.size, step = this.pace.next(dt, !!this.kit);
       if (step === 'stop') return this.stop();
@@ -389,22 +399,19 @@ export class Sea {
   };
   /** Nobody can see the scene yet. So no pictures, only the sky, four strips at a time, and then a few to get going. */
   private behind() {
-    if (!this.heard) this.hear(this.heard = []);
     if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.soon(); }
     // The card finishes a program when it first draws with it. One kind of thing for each picture keeps those stops short.
     this.only = this.drawn < 4 ? this.drawn : -1; this.draw(); this.only = -1; this.drawn++;
-    if (this.drawn < 7) this.soon(); else { this.pace.hear(this.heard, 0.25); if (this.try()) this.options.onProgress?.(1); else this.stop(); }
+    if (this.drawn < 7) this.soon(); else if (this.try()) this.options.onProgress?.(1); else this.stop();
   }
   /** Takes the time of a few pictures while nobody is looking, so that a slow phone doesn't have to stutter first to find out. */
+  private timed = false;
   private try() {
-    if (this.options.force) return true;
+    this.timed = true; if (this.options.force) return true;
     const { gl } = this, take = (n: number) => { const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); wait(); const began = performance.now(); for (let i = 0; i < n; i++) this.draw(); wait(); return performance.now() - began; };
     // Asking takes time of its own, on some phones more than drawing. The difference between one and three doesn't have that in it.
     const size = this.pace.size, fit = this.pace.begin(Math.max(0, take(3) - take(1)) / 2); if (this.pace.size !== size) this.layout(); return fit;
   }
-  /** Meanwhile, how often does the screen show a new picture? */
-  private heard: number[] | null = null;
-  private hear(gaps: number[]) { let before = 0; const beat = (now: number) => { if (before) gaps.push(now - before); before = now; if (this.options.covered && this.watchers.length) requestAnimationFrame(beat); }; requestAnimationFrame(beat); }
   /** Doesn't wait for the screen, which can be slow: a phone that saves power, or a window behind another one. */
   private soon() { this.frame = -1; setTimeout(() => { this.frame = 0; if (this.options.covered && this.watchers.length) this.behind(); else this.play(); }, 6); }
   private drawn = 0;
