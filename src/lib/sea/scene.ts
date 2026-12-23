@@ -448,7 +448,7 @@ export class Sea {
 
     // The next strip of cloud, lit by the sun where it stands on screen and by the light on the boats.
     const low = sky.disc * (1 - sky.stars) * 0.6; gl.bindVertexArray(this.empty);
-    this.clouds.step(t, this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!kit, !still || this.lazy);
+    this.clouds.step(t + (this.shot.blown ?? 0), this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!kit, !still || this.lazy);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mirror.fbo); gl.viewport(0, 0, this.mirror.w, this.mirror.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const real = (kit && this.sailing) || this.plain;
@@ -496,7 +496,7 @@ export class Sea {
     if (kit) {
       const { ripples } = kit; gl.uniform1f(u.swell, kit.voyage.swell); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ripples?.texture ?? null); gl.uniform1i(u.ripples, 3); gl.uniform3f(u.pool, ...(ripples?.centre ?? [1e5, 1e5]) as [number, number], 84);
     }
-    this.clouds.bind(u, t);
+    this.clouds.bind(u, t + (this.shot.blown ?? 0));
     gl.uniform1f(u.ashore, this.shot.island && this.isle ? 1 : 0); gl.uniform1i(u.survey, 5); gl.uniform1i(u.reef, 6); this.maps(u);
     gl.uniform1i(u.hullCount, this.near.length); gl.uniform4fv(u.hulls, this.near.flatMap((b) => [b.at[0], b.at[1], b.size, 0])); gl.uniform2fv(u.turns, this.near.flatMap((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]));
     gl.uniform4fv(u.rings, Array.from({ length: 6 }, (_, i) => this.rings[i]).flatMap((q) => (q ? [q.x, q.z, q.age, q.force] : [0, 0, 0, 0])));

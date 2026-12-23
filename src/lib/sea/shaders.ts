@@ -31,7 +31,7 @@ vec4 cloud(sampler2D s, vec3 d, float since, float span, float lod){ vec2 q=d.xz
   el=mix(asin(clamp(d.y,0.,1.)),el,smoothstep(.0,.03,d.y)); float x=az/span+.5; if(x<0.||x>1.||el>${ROOF}) return vec4(0.); return textureLod(s,vec2(x,pow(el/${ROOF},${BEND})),lod)*smoothstep(${ROOF},${ROOF * 0.8},el); }
 vec4 cloudy(vec3 d, float lod){ return mix(cloud(skyA,d,skies.x,skies.z,lod),cloud(skyB,d,skies.y,skies.w,lod),turnover)*clouds; }
 // Sunlit white, shade in the colours of the sky around it, and a bright rim where the sun is behind.
-vec3 cover_(vec3 c, vec3 d, vec4 k){ float late=disc*(1.-stars); vec3 lit=mix(mix(mix(glow,vec3(1.),.45),mix(glow,low,.30),late*.8),low*.80+.02,.85*smoothstep(0.,.22,stars)), grey=vec3(dot(mix(low,high,.50),vec3(.3,.5,.2))), dark=mix(mix(mix(low,high,.56),grey*vec3(.97,1.,1.06),mix(.45,.20,late)),near,mix(.05,.24,late))*mix(1.0,.88,late);
+vec3 cover_(vec3 c, vec3 d, vec4 k){ float late=disc*(1.-stars); vec3 lit=mix(mix(mix(glow,vec3(1.),.45),mix(glow,low,.30),late*.8),low*.80+.02,.85*smoothstep(0.,.22,stars)), grey=vec3(dot(mix(low,high,.50),vec3(.3,.5,.2))), dark=mix(mix(mix(low,high,.56),grey*vec3(.97,1.,1.06),mix(.45,.20,late)),near,mix(.05,.24,late))*mix(1.0,.88,late); dark=mix(dark,grey*vec3(1.02,.84,1.06),.55*late);
   float a=k.a, s=clamp(dot(d,sun),0.,1.), rim=disc*(.22*pow(s,14.)+.5*pow(s,90.))*a*(1.-a)*3.; vec3 e=dark*k.g+(lit-dark*.80)*k.r*1.12+low*k.b; return c*(1.-a)+min(e,vec3(a))+glow*rim*(1.-stars*.4); }
 vec3 sky(vec3 d, float full){
   float y=max(d.y,0.), k=1.-exp(-y*4.4); vec3 c=mix(low,high,pow(k,.86));
@@ -51,7 +51,7 @@ vec3 sky(vec3 d, float full){
       vec2 w=vec2(atan(d.x,-d.z),asin(y))*95.; float a=k.a, worn=clamp(a-(fbm(w*.55+4.)*.75+noise(w*1.9)*.25-.42)*1.5*a*(1.-a),0.,1.); c=cover_(c,d,k*(worn/max(a,.001))); } }
   float az=atan(d.x,-d.z);
   // islands
-  float r1=.0045+.020*fbm(vec2(az*2.3+3.,2.))*smoothstep(-.9,.2,az), r2=.0015+.012*fbm(vec2(az*6.+9.,5.));
+  float r1=.0045+.020*fbm(vec2(az*2.3+3.,2.))*smoothstep(-.9,.2,az), r2=.0015+.012*fbm(vec2(az*6.+9.,5.)), ends=smoothstep(3.1,2.5,abs(az)); r1*=ends; r2*=ends; // open sea straight behind
   c=mix(c,mix(low,near,.34),smoothstep(e,-e,d.y-r1)); c=mix(c,mix(low,near,.62),smoothstep(e,-e,d.y-r2));
   return c; }
 ${waves}

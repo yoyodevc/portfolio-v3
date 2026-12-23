@@ -21,6 +21,8 @@ export type Shot = {
   crowd?: number;
   camera: (aspect: number, progress: number) => Camera;
   calm: (aspect: number) => number;
+  /** For how many seconds the wind has been blowing already, so that each page has its own clouds. */
+  blown?: number;
   /** Great Santa Cruz Island lies in the background. */
   island?: true;
 };
@@ -66,7 +68,7 @@ const cover = (paint: Paint, hour: number, sun: number, seed: number): Shot => (
   hour, sun: (a) => (tall(a) ? -4 : sun), moon: (a) => (tall(a) ? [-3, 3.4] : [sun, 9.5]),
   boats: (a) => tall(a) ? [put(paint, seed, 3.4, 0.50, 0.42, a, 0.36)] : [put(paint, seed, 3.4, Math.min(0.56, 0.42 + a * 0.05), 0.92, a, 0.36)],
   camera: (a, p) => { const c = level([0, 1, 0], tall(a) ? 0.10 : -0.10); return { eye: [c.eye[0] - p * 1.2, c.eye[1] + p * 2.4, c.eye[2] - p * 1.5], target: [c.target[0], c.target[1] + p * 0.8, c.target[2]] }; },
-  calm: (a) => (tall(a) ? 0.85 : 0.35),
+  calm: (a) => (tall(a) ? 0.85 : 0.35), blown: seed * 5000,
 });
 
 export const shots: Record<ShotName, Shot> = {
@@ -102,13 +104,13 @@ export const shots: Record<ShotName, Shot> = {
     hour: 6.35, sun: (a) => (tall(a) ? -3 : -7), sink: (a) => (tall(a) ? 1 : 0.42),
     boats: (a) => tall(a) ? [put(paints.morning, 0.3, 3, 0.30, 0.27, a, 0.42)] : [put(paints.fiesta, 0.62, 3.1, 0.24, 0.24, a, 0.36), put(paints.morning, 0.3, 3.2, 0.62, 0.52, a, 0.42)],
     camera: (a, p) => { const c = level([0, 1.1, 0], tall(a) ? -0.16 : -0.24); return { eye: [0, c.eye[1] + p * 1.6, 0], target: c.target }; },
-    calm: () => 0.6,
+    calm: () => 0.6, blown: 900,
   },
   // Nobody out here but one lantern.
   missing: {
     hour: 21, sun: () => 0, moon: (a) => (tall(a) ? [-4, 3.1] : [12, 10]),
     boats: (a) => [put(paints.reef, 0.75, 3, tall(a) ? 0.25 : 0.42, tall(a) ? 0.15 : 0.20, a, 0.5)],
     camera: (a, p) => { const c = level([0, 1.2, 0], tall(a) ? 0 : -0.30); return { eye: [0, c.eye[1] + p, 0], target: c.target }; },
-    calm: () => 0.4,
+    calm: () => 0.4, blown: 3500,
   },
 };
