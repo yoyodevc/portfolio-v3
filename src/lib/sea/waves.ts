@@ -15,11 +15,12 @@ vec3 waves(vec2 q, float foot, int count) { // gives height and slope
   vec2 pull = vec2(0.0);
   float f = LENGTH, a = HEIGHT, w = 1.05, turn = 0.6;
   for (int i = 0; i < count; i++) {
+    // smaller than a pixel: leave it out, or it would flicker
+    float keep = clamp(3.4 / (f * foot) - 0.6, 0.0, 1.0);
+    if (keep <= 0.0) break;
     vec2 way = vec2(cos(turn), sin(turn));
     float at = dot(way, q + pull) * f + t * w + float(i) * 1.7;
     float e = exp(sin(at) - 1.0), c = e * cos(at);
-    // smaller than a pixel: leave it out, or it would flicker
-    float keep = clamp(3.4 / (f * foot) - 0.6, 0.0, 1.0);
     sum += vec3(a * e, a * f * c * way) * keep;
     pull -= way * c * a * PULL;
     f *= 1.31; a *= ROUGH; w *= 1.13; turn += 2.39996;

@@ -57,7 +57,8 @@ export class Clouds {
   private strips = 40;
   private finished = 0;
 
-  constructor(private gl: WebGL2RenderingContext, private program: Program, private small: boolean) { this.shots = [0, 1, 2].map(() => this.blank()); }
+  /** `width` says how much of the sky the camera gets to see from left to right, in radians. */
+  constructor(private gl: WebGL2RenderingContext, private program: Program, private small: boolean, private width: () => number) { this.shots = [0, 1, 2].map(() => this.blank()); }
   static readonly source = [CLOUD_V, CLOUD_F] as const;
 
   private blank(): Snapshot {
@@ -71,12 +72,12 @@ export class Clouds {
   }
 
   /** Works out the next strip, or with `all` a whole sky at once. Under sail it goes all the way around. */
-  step(time: number, cover: number, sun: V3, around: boolean, all = false) {
+  step(time: number, cover: number, sun: V3, around: boolean, all = false, slowly = false) {
     const { gl, small } = this, next = this.shots[2];
     // Hurry while there is nothing good to show yet. After that take it slowly: the wind moves the pictures anyway.
-    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : 1.75; this.strips = this.finished > 1 && this.shots[0].span === next.span ? (around ? 192 : 112) : around ? 64 : 40; this.size(next, around ? (small ? 2048 : 3072) : small ? 1024 : 1536, small ? 384 : 512); }
+    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : this.width(); this.strips = this.finished > 1 && this.shots[0].span === next.span ? (around ? 192 : small ? (slowly ? 288 : 192) : 112) : around || small ? 64 : 40; this.size(next, around ? (small ? 2048 : 3072) : small ? 1152 : 1536, small ? (around ? 384 : 704) : 512); }
     const { strips } = this, { p, u } = this.program; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo); gl.viewport(0, 0, next.width, next.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
-    gl.uniform1f(u.t, next.time); gl.uniform1f(u.cover, cover); gl.uniform1f(u.span, next.span); gl.uniform3fv(u.sun, sun); gl.uniform1i(u.steps, small ? 48 : 76);
+    gl.uniform1f(u.t, next.time); gl.uniform1f(u.cover, cover); gl.uniform1f(u.span, next.span); gl.uniform3fv(u.sun, sun); gl.uniform1i(u.steps, small ? 64 : 76);
     do {
       const from = Math.round((this.strip * next.width) / strips), to = Math.round(((this.strip + 1) * next.width) / strips);
       gl.scissor(from, 0, to - from, next.height); gl.drawArrays(gl.TRIANGLES, 0, 3); this.strip++;
@@ -95,5 +96,7 @@ export class Clouds {
     const { gl, shots: [a, b] } = this; if (!u.skyA) return;
     [a, b].forEach((s, i) => { gl.activeTexture(gl.TEXTURE8 + i); gl.bindTexture(gl.TEXTURE_2D, s.width ? s.texture : null); });
     gl.uniform1i(u.skyA, 8); gl.uniform1i(u.skyB, 9); gl.uniform4f(u.skies, time - a.time, time - b.time, a.span, b.span); gl.uniform1f(u.turnover, this.done); gl.uniform1f(u.clouds, this.shown);
+    // Between two sizes of the picture lies a smoother one, without the grain that few steps through a cloud leave at its edges.
+    gl.uniform1f(u.soft, this.small ? 0.5 : 0);
   }
 }

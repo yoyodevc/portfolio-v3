@@ -25,7 +25,7 @@ uniform vec3 eye, right, up, ahead; uniform vec2 lens; uniform mat4 vp; uniform 
 uniform vec3 low, high, near, deep, glow, sun; uniform float disc, stars, lamp, t, wind, cover, phase, haze, calm, drift;
 uniform sampler2D reef; uniform float ashore; uniform vec4 hulls[8]; uniform vec2 turns[8]; uniform int hullCount; uniform vec4 rings[6];
 ${NOISE}${LAND}
-uniform sampler2D skyA, skyB; uniform vec4 skies; uniform float turnover, clouds;
+uniform sampler2D skyA, skyB; uniform vec4 skies; uniform float turnover, clouds, soft;
 // One of the pictures that clouds.ts makes, moved along to where the wind has taken the clouds since.
 vec4 cloud(sampler2D s, vec3 d, float since, float span, float lod){ vec2 q=d.xz/max(d.y,.012)*1.5-vec2(${DRIFT[0].toFixed(5)},${DRIFT[1].toFixed(5)})*since; float el=atan(1.5,length(q)), az=atan(q.x,-q.y);
   el=mix(asin(clamp(d.y,0.,1.)),el,smoothstep(.0,.03,d.y)); float x=az/span+.5; if(x<0.||x>1.||el>${ROOF}) return vec4(0.); return textureLod(s,vec2(x,pow(el/${ROOF},${BEND})),lod)*smoothstep(${ROOF},${ROOF * 0.8},el); }
@@ -45,14 +45,14 @@ vec3 sky(vec3 d, float full){
   if(a<R*1.2){ vec3 m=glow; if(stars>.3){ vec3 ax=normalize(cross(sun,vec3(.45,1.,0.))), ay=cross(ax,sun); vec2 q=vec2(dot(d,ax),dot(d,ay))/R; vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q)))); float f=6.2832*phase; float lit=smoothstep(-.10,.16,dot(n,vec3(sin(f),0.,-cos(f)))); float mare=smoothstep(.42,.66,fbm(q*1.7+4.)); m=max(c,mix(vec3(0.),vec3(.97,.97,1.)*(1.-.17*mare),lit)); } else m=mix(glow,vec3(1.),.65); c=mix(c,m,disc*smoothstep(R+e,R-e,a)); }
   // high thin cloud, and in front of it the big ones
   vec3 bright=mix(mix(glow,vec3(1.),.35),low*1.12,.72*smoothstep(0.,.22,stars)), dim=mix(low,high,.42);
-  vec2 q=d.xz/(d.y+.10)*.55+vec2(t*.010+drift,0.); float f1=fbm(q), f2=fbm(q+vec2(sun.x*.35,-.12)); float m1=smoothstep(.66-cover*.40,.92-cover*.30,f1);
-  c=mix(c,mix(dim,bright,clamp(.55+(f1-f2)*2.6,0.,1.)),m1*(.34+.30*cover)*smoothstep(.02,.12,y)*(1.-stars*.72));
-  if(clouds>0.){ vec4 k=cloudy(d,0.); if(k.a>.003){ // the picture is soft, so wear its edges down with something finer
-      vec2 w=vec2(atan(d.x,-d.z),asin(y))*95.; float a=k.a, worn=clamp(a-(fbm(w*.55+4.)*.75+noise(w*1.9)*.25-.42)*1.5*a*(1.-a),0.,1.); c=cover_(c,d,k*(worn/max(a,.001))); } }
-  float az=atan(d.x,-d.z);
-  // islands
+  vec2 q=d.xz/(d.y+.10)*.55+vec2(t*.010+drift,0.); float f1=fbm(q), m1=smoothstep(.66-cover*.40,.92-cover*.30,f1);
+  if(m1>0.){ float f2=fbm(q+vec2(sun.x*.35,-.12)); c=mix(c,mix(dim,bright,clamp(.55+(f1-f2)*2.6,0.,1.)),m1*(.34+.30*cover)*smoothstep(.02,.12,y)*(1.-stars*.72)); }
+  if(clouds>0.){ vec4 k=cloudy(d,soft); if(k.a>.003){ // the picture is soft, so wear its edges down with something finer
+      vec2 w=vec2(atan(d.x,-d.z),asin(y))*95.; float a=k.a, worn=a<.996?clamp(a-(fbm(w*.55+4.)*.75+noise(w*1.9)*.25-.42)*1.5*a*(1.-a),0.,1.):a; c=cover_(c,d,k*(worn/max(a,.001))); } }
+  // islands, all of them low
+  if(d.y<.026+e){ float az=atan(d.x,-d.z);
   float r1=.0045+.020*fbm(vec2(az*2.3+3.,2.))*smoothstep(-.9,.2,az), r2=.0015+.012*fbm(vec2(az*6.+9.,5.)), ends=smoothstep(3.1,2.5,abs(az)); r1*=ends; r2*=ends; // open sea straight behind
-  c=mix(c,mix(low,near,.34),smoothstep(e,-e,d.y-r1)); c=mix(c,mix(low,near,.62),smoothstep(e,-e,d.y-r2));
+  c=mix(c,mix(low,near,.34),smoothstep(e,-e,d.y-r1)); c=mix(c,mix(low,near,.62),smoothstep(e,-e,d.y-r2)); }
   return c; }
 ${waves}
 #ifdef XRAY
@@ -108,11 +108,13 @@ void main(){
 #ifdef SAILING
     if(abs(l.x)<.94&&side<-.012) gl_FragDepth=1.; // no water inside a boat
 #endif
-    float n=fbm(P.xz*vec2(2.6,3.4)+vec2(-t*1.3,0.));
-    foam+=smoothstep(.055,.0,abs(side))*step(abs(l.x),1.)*smoothstep(.42,.66,n)*.75;
+    // Along the hull, along both arms of the wake, and between them. Only there is it worth working out the bubbles.
+    float skin=smoothstep(.055,.0,abs(side))*step(abs(l.x),1.), arms=0., wash=0.;
 #ifndef SAILING
-    float b=l.x-.55; if(b>0.){ float arm=abs(abs(l.y)-(.10+b*.20)); foam+=smoothstep(.05+b*.05,.0,arm)*exp(-b*.75)*smoothstep(.40,.62,n)*.8; foam+=smoothstep(.12+b*.10,0.,abs(l.y))*exp(-b*.9)*smoothstep(.50,.68,n)*.5; }
+    float b=l.x-.55; if(b>0.){ arms=smoothstep(.05+b*.05,.0,abs(abs(l.y)-(.10+b*.20)))*exp(-b*.75); wash=smoothstep(.12+b*.10,0.,abs(l.y))*exp(-b*.9); }
 #endif
+    if(skin+arms+wash<.002) continue;
+    float n=fbm(P.xz*vec2(2.6,3.4)+vec2(-t*1.3,0.)); foam+=skin*smoothstep(.42,.66,n)*.75+arms*smoothstep(.40,.62,n)*.8+wash*smoothstep(.50,.68,n)*.5;
   }
   vec3 n=normalize(vec3(-g.x,1.,-g.y)), r=reflect(d,normalize(mix(n,vec3(0.,1.,0.),.45*smoothstep(30.,140.,far)))); r.y=abs(r.y);
   float fres=.02+.98*pow(1.-clamp(dot(n,-d),0.,1.),5.);
@@ -121,10 +123,10 @@ void main(){
   vec2 on=(P.xz-isle.xy)/isle.zw; float shoal=0.;
   if(ashore>.5&&min(on.x,on.y)>0.&&max(on.x,on.y)<1.){ vec3 seen_=textureLod(reef,on,0.).rgb; seen_*=seen_/3.2; vec2 rim=smoothstep(0.,.08,on)*smoothstep(1.,.92,on); float s=inland(P.xz), day=dot(low,vec3(.3,.5,.2))*(1.-stars*.72);
     float sand=smoothstep(.055,.16,seen_.g)*rim.x*rim.y, deepn=-rise(s)+wv.x*.25*smoothstep(-2.,-16.,s); vec3 tint=pow(max(seen_/vec3(.30,.26,.27),0.),vec3(.62)); base=mix(base,tint*vec3(.62,1.02,.98)*day,sand*.85*smoothstep(-2.,-24.,s));
-    shoal=exp(-max(deepn,0.)*.62)*smoothstep(-60.,-26.,s); float weed=smoothstep(.52,.66,fbm(P.xz*.13+5.))*smoothstep(.6,1.4,deepn); vec3 clear=mix(vec3(.90,.70,.62),vec3(.34,.78,.72),smoothstep(-.05,1.1,deepn)); clear=mix(clear,vec3(.13,.36,.33),weed*.6);
+    if(s>-60.){ shoal=exp(-max(deepn,0.)*.62)*smoothstep(-60.,-26.,s); float weed=smoothstep(.52,.66,fbm(P.xz*.13+5.))*smoothstep(.6,1.4,deepn); vec3 clear=mix(vec3(.90,.70,.62),vec3(.34,.78,.72),smoothstep(-.05,1.1,deepn)); clear=mix(clear,vec3(.13,.36,.33),weed*.6);
     float lace=noise(P.xz*1.7+vec2(t*.3,t*.2)), web; vec2 w1=P.xz*.9+vec2(noise(P.xz*.7+t*.3),noise(P.zx*.7-t*.25))*1.3; web=pow(1.-abs(2.*noise(w1+t*.2)-1.),6.)*.7+pow(1.-abs(2.*noise(w1*1.7-t*.27+9.)-1.),7.)*.6; base=mix(base,clear*day*(.86+wv.x*.4+web*.22*smoothstep(.1,.5,deepn)),shoal*.95);
-    float run=.55+.30*sin(P.x*.11+t*.5)+.16*sin(P.z*.23-t*.7), edge=smoothstep(1.5,.15,abs(s+.9-run)), roll=fract(s*.085-t*.075+.10*sin(P.x*.031+P.z*.024)+fbm(P.xz*.035)*.45), crest=smoothstep(.0,.025,roll)*smoothstep(.13,.03,roll)*smoothstep(-26.,-9.,s)*smoothstep(-1.,-4.,s)*smoothstep(.38,.62,fbm(P.xz*.06+t*.04));
-    foam+=edge*smoothstep(.25,.6,lace+.25)*.85+crest*(.35+.65*smoothstep(.35,.6,fbm(P.xz*1.9)))*.8; }
+    if(s>-26.){ float run=.55+.30*sin(P.x*.11+t*.5)+.16*sin(P.z*.23-t*.7), edge=smoothstep(1.5,.15,abs(s+.9-run)), roll=fract(s*.085-t*.075+.10*sin(P.x*.031+P.z*.024)+fbm(P.xz*.035)*.45), crest=smoothstep(.0,.025,roll)*smoothstep(.13,.03,roll)*smoothstep(-26.,-9.,s)*smoothstep(-1.,-4.,s)*smoothstep(.38,.62,fbm(P.xz*.06+t*.04));
+    foam+=edge*smoothstep(.25,.6,lace+.25)*.85+crest*(.35+.65*smoothstep(.35,.6,fbm(P.xz*1.9)))*.8; } } }
   vec3 c=mix(base,sky(r,0.),clamp(fres*.62,0.,.70)*(1.-shoal*.35)*mix(1.,.55,calm*smoothstep(.02,.12,fall)));
   // boats in the water: follow the reflected ray a little way and look that spot up in the mirrored picture
   vec3 q=P+r*clamp(far*.30,1.2,16.); vec4 m=vp*vec4(q.x,-q.y,q.z,1.); vec2 uv=m.xy/m.w*.5+.5; vec4 im=texture(mirror,clamp(uv,.001,.999));

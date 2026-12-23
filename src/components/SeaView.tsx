@@ -19,7 +19,7 @@ type Props = {
   onLive?: (on: boolean) => void;
 };
 
-const DPR = () => Math.min(devicePixelRatio || 1, 2);
+const DPR = () => Math.min(devicePixelRatio || 1, 3);
 
 /** Draws the heading exactly as the browser set it. Null when the browser can't match its letter spacing. */
 function letters(h: HTMLElement) {

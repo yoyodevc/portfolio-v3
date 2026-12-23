@@ -10,8 +10,9 @@ import { Cloth, COLS, ROWS } from './cloth.ts';
 import { add, bow, clamp, cross, dot, lookAt, mix, model, multiply, norm, perspective, point, random, scale, starboard, sub, unmodel, type Mat, type V2, type V3 } from './math.ts';
 import { FOV, HORIZON, shots, TAN, type Shot, type ShotName } from './shots.ts';
 import { atOnce, gently, type Parts } from './parts.ts';
-import { AREA, BLOCK, buildCard, buildLand, buildPalm, buildTree, drawLeaves, EACH, inland, MAP, plant, survey, TREE, type Grove } from './island.ts';
+import { AREA, BLOCK, buildCard, buildLand, buildPalm, buildTree, drawLeaves, EACH, inland, MAP, plant, survey, TREE, type Grove, TILE, type Tile } from './island.ts';
 import { Clouds } from './clouds.ts';
+import { Pace } from './pace.ts';
 import reefPicture from './reef.webp';
 import type { Hull, Ripples } from './ripples.ts';
 import * as code from './shaders.ts';
@@ -46,6 +47,14 @@ export type Kit = { voyage: Voyage; ripples?: Ripples; spray: Spray };
 /** One of the engine's own pictures, and where on the screen to put it, in CSS pixels. */
 export type Inset = { kind: 'mirror' | 'wake' | 'cloth'; x: number; y: number; w: number; h: number };
 
+/** The colours of a boat as the card wants them. They never change, so once is enough. */
+const dressed = new WeakMap<Boat, { trim: Float32Array; cols: Float32Array; stops: Float32Array }>();
+function dress(b: Boat) {
+  let d = dressed.get(b); if (d) return d;
+  const sum = b.stripes.reduce((n, s) => n + s[1], 0), cols = new Float32Array(36), stops = new Float32Array(12).fill(2); let at = 0;
+  b.stripes.forEach(([, w], i) => { stops[i] = at / sum; at += w; }); cols.set([...b.stripes.map(([c]) => c), ...(b.points ?? [])].flatMap(linear));
+  dressed.set(b, (d = { trim: new Float32Array(b.trim.flatMap(linear)), cols, stops })); return d;
+}
 const FLIP = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const STRIDE = 48, TURN = Math.PI / 180;
 
@@ -98,7 +107,7 @@ export class Sea {
   private clouds: Clouds;
   /** Sails the wind has filled already, by the seed of their boat. */
   private sails = new Map<number, Cloth>();
-  private isle: { land: Mesh; trees: Mesh[][]; each: WebGLBuffer; groves: Grove[]; survey: WebGLTexture; reef: WebGLTexture; leaves: WebGLTexture } | null = null;
+  private isle: { land: Mesh; tiles: Tile[]; trees: Mesh[][]; each: WebGLBuffer; groves: Grove[]; survey: WebGLTexture; reef: WebGLTexture; leaves: WebGLTexture } | null = null;
   private mirror = { fbo: null as WebGLFramebuffer | null, colour: null as WebGLTexture | null, depth: null as WebGLRenderbuffer | null, w: 0, h: 0 };
   private name: { texture: WebGLTexture; corners: Float32Array } | null = null;
   private shot: Shot;
@@ -122,12 +131,11 @@ export class Sea {
   private basis: V3[] = [];
   private vp: Mat = new Float32Array(16);
   private aspect = 1.6;
-  private quality = 1;
   private frame = 0;
   private last = 0;
   private owed = 0;
   private time = 4;
-  private slow = 0;
+  private pace = new Pace(() => (this.canvas.clientWidth < 700 ? Math.min(devicePixelRatio || 1, 2.5) / Math.min(devicePixelRatio || 1, 2) : 1));
   private tan = TAN;
   private kit: Kit | null = null;
   /** From where on the screen the working shows: 0 is all of it, 1 is none. */
@@ -140,7 +148,6 @@ export class Sea {
   /** Done when everything that had to be downloaded is on screen. */
   settled: Promise<void> = Promise.resolve();
   private shown = true;
-  private lazy = false;
   private watchers: { disconnect(): void }[] = [];
 
   /** Makes the scene without holding up the page: the card's programs are made side by side, and long sums are done in small parts. */
@@ -165,13 +172,14 @@ export class Sea {
     this.plain = { sea, rig, sail, land, tree };
     this.more = { name, light };
     this.empty = gl.createVertexArray();
-    this.clouds = new Clouds(gl, clouds, canvas.clientWidth < 700);
+    // A narrow screen sees little of the sky, so its clouds needn't be made any wider. The camera turns 0.27 on its way up.
+    this.clouds = new Clouds(gl, clouds, canvas.clientWidth < 700, () => clamp(2 * (Math.atan(TAN * this.aspect) + 0.27 + 0.18), 1.2, 1.75));
     this.rigs = [true, false].map((fine) => {
       const data = buildRig(fine), vao = this.mesh(data);
       for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36], [4, 1, 44]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, at); }
       return { vao, count: (data.length * 4) / STRIDE };
     });
-    this.grids = [[78, 62], [16, 12]].map(([w, h]) => {
+    this.grids = [canvas.clientWidth < 700 ? [52, 40] : [78, 62], [38, 30], [16, 12]].map(([w, h]) => {
       const at: number[] = [], order: number[] = [];
       for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) at.push(i / w, j / h);
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + w + 1; order.push(a, a + 1, b, b, a + 1, b + 1); }
@@ -208,7 +216,7 @@ export class Sea {
     this.layout(true); this.nudge();
   }
   /** Stops drawing while nobody can see it. */
-  setShown(on: boolean) { this.shown = on; if (on) { this.last = 0; this.play(); this.nudge(); } }
+  setShown(on: boolean) { this.shown = on; if (on) { this.last = 0; this.pace.spare(500); this.play(); this.nudge(); } }
 
   /** Stands the page's own heading on the horizon as one flat sheet, exactly where the page had it. */
   setName(picture: HTMLCanvasElement, box: { x: number; y: number; w: number; h: number }) {
@@ -274,7 +282,7 @@ export class Sea {
     v.leaveFrom({ eye, target, fov: FOV });
     // The hulls in the order the water needs them: yours first.
     this.near = [v.mine, ...this.near.filter((b) => b !== v.mine), ...v.marks] as Afloat[];
-    this.kit = kit; this.split = 1; this.lazy = false; this.play();
+    this.kit = kit; this.split = 1; this.pace.spare(1500); this.play();
   }
   /** Back to the page. The boats return to their places. */
   ashore() {
@@ -336,15 +344,15 @@ export class Sea {
     const q = gl.createQuery(); asked.push(q); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return true;
   }
   /** What the engine view can say about itself. */
-  get facts() { return { width: this.canvas.width, height: this.canvas.height, quality: this.quality, boats: this.near.length + this.far.length, cloths: this.near.length, timed: !!this.timer }; }
+  get facts() { return { width: this.canvas.width, height: this.canvas.height, quality: this.pace.size, boats: this.near.length + this.far.length, cloths: this.near.length, timed: !!this.timer }; }
 
   stop() { cancelAnimationFrame(this.frame); this.frame = 0; this.watchers.forEach((w) => w.disconnect()); this.watchers = []; this.options.onStop?.(); }
   dispose() { this.options.onStop = undefined; this.stop(); this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 
   // ---------- Frames ----------
 
-  private play() { if (!this.options.still && !this.lazy && !this.frame && this.watchers.length) this.frame = requestAnimationFrame(this.tick); }
-  private nudge() { if ((this.options.still || this.lazy) && this.shown && !this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.settle(1); this.draw(); }); }
+  private play() { if (!this.options.still && !this.frame && this.watchers.length) this.frame = requestAnimationFrame(this.tick); }
+  private nudge() { if (this.options.still && this.shown && !this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.settle(1); this.draw(); }); }
   private settle(k: number) {
     this.progress = mix(this.progress, this.wantProgress, k);
     this.wind = mix(this.wind, this.wantWind, k * 0.2); this.cover = mix(this.cover, this.wantCover, k * 0.2);
@@ -354,9 +362,15 @@ export class Sea {
   private tick = (now: number) => {
     this.frame = 0;
     if (this.options.covered) return this.behind();
-    const gap = this.last ? now - this.last : 16, dt = Math.min(gap, 400); this.last = now;
-    if (gap < 700 || this.busy()) this.pace(dt);
-    if (!this.watchers.length) return;
+    const gap = this.last ? now - this.last : 16, dt = Math.min(gap, 400);
+    if (this.last && this.pace.early(gap)) return this.play();
+    this.last = now;
+    if (!this.options.force && (gap < 700 || this.busy())) {
+      const size = this.pace.size, step = this.pace.next(dt, !!this.kit);
+      if (step === 'stop') return this.stop();
+      if (step === 'wait') return this.play();
+      if (this.pace.size !== size) this.layout();
+    }
     this.time += Math.min(dt, 50) / 1000;
     this.settle(1 - Math.exp(-dt / 110));
     this.owed = Math.min(this.owed + dt, 50);
@@ -375,11 +389,22 @@ export class Sea {
   };
   /** Nobody can see the scene yet. So no pictures, only the sky, four strips at a time, and then a few to get going. */
   private behind() {
+    if (!this.heard) this.hear(this.heard = []);
     if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.soon(); }
     // The card finishes a program when it first draws with it. One kind of thing for each picture keeps those stops short.
     this.only = this.drawn < 4 ? this.drawn : -1; this.draw(); this.only = -1; this.drawn++;
-    if (this.drawn < 7) this.soon(); else this.options.onProgress?.(1);
+    if (this.drawn < 7) this.soon(); else { this.pace.hear(this.heard, 0.25); this.try(); this.options.onProgress?.(1); }
   }
+  /** Takes the time of a few pictures while nobody is looking, so that a slow phone doesn't have to stutter first to find out. */
+  private try() {
+    if (this.options.force) return;
+    const { gl } = this, take = (n: number) => { const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); wait(); const began = performance.now(); for (let i = 0; i < n; i++) this.draw(); wait(); return performance.now() - began; };
+    // Asking takes time of its own, on some phones more than drawing. The difference between one and three doesn't have that in it.
+    const size = this.pace.size; this.pace.begin(Math.max(0, take(3) - take(1)) / 2); if (this.pace.size !== size) this.layout();
+  }
+  /** Meanwhile, how often does the screen show a new picture? */
+  private heard: number[] | null = null;
+  private hear(gaps: number[]) { let before = 0; const beat = (now: number) => { if (before) gaps.push(now - before); before = now; if (this.options.covered && this.watchers.length) requestAnimationFrame(beat); }; requestAnimationFrame(beat); }
   /** Doesn't wait for the screen, which can be slow: a phone that saves power, or a window behind another one. */
   private soon() { this.frame = -1; setTimeout(() => { this.frame = 0; if (this.options.covered && this.watchers.length) this.behind(); else this.play(); }, 6); }
   private drawn = 0;
@@ -387,32 +412,17 @@ export class Sea {
   private only = -1;
   private skips(part: number) { return this.only >= 0 && this.only !== part; }
   /** The cover is gone. The camera glides in the last bit, and the gust that took the cover fills the sails. */
-  uncover() { if (!this.options.covered) return; this.options.covered = false; this.arriving = 1; this.wind = Math.max(this.wind, 0.95); this.last = 0; this.play(); this.nudge(); }
+  uncover() { if (!this.options.covered) return; this.options.covered = false; this.arriving = 1; this.wind = Math.max(this.wind, 0.95); this.last = 0; this.pace.spare(2500); this.play(); this.nudge(); }
   private arriving = 0;
   /** A browser window behind another one gets a frame a second. That says nothing about the machine, so time a picture instead. */
-  private busy() { return !this.options.force && this.cost() > 120; }
+  private busy() { return this.cost() > 120; }
   /** How long one picture really takes, in milliseconds. */
   private cost() {
     const { gl } = this, wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     wait(); const began = performance.now(); this.draw(); wait(); return performance.now() - began;
   }
-  /** A frame that takes longer than this counts as slow. */
-  private limit = 24;
-  /** Watches the frame rate: first fewer pixels, then only draw on scroll, and at worst hand back to the still picture. */
-  private pace(dt: number) {
-    if (this.options.force) return;
-    this.slow = dt > this.limit ? this.slow + (dt > 120 ? 4 : 1) : Math.max(0, this.slow - 1);
-    if (this.slow < 28) return;
-    this.slow = 0;
-    // A phone that saves power gets 30 frames a second, however quick it is. Then that is what it should be.
-    if (this.limit < 30 && dt < 40 && this.cost() < 14) { this.limit = 42; return; }
-    if (this.kit) { if (this.quality > 0.4) { this.quality *= 0.8; this.layout(); } return; }
-    if (dt > 120 && this.quality < 1) return this.stop();
-    if (this.quality > 0.5) { this.quality *= 0.72; this.layout(); } else this.lazy = true;
-  }
-
   private layout(fresh = false) {
-    const { canvas, gl } = this, w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, ratio = Math.min(devicePixelRatio || 1, w < 700 ? 2 : 1.75) * this.quality;
+    const { canvas, gl } = this, w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, screen = devicePixelRatio || 1, ratio = Math.min(screen, Math.min(screen, w < 700 ? 2 : 1.75) * this.pace.size);
     canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
     const before = this.aspect; this.aspect = w / h;
     if (!this.kit && (fresh || !this.near.length || Math.abs(before - this.aspect) > 0.004)) { ({ near: this.near, far: this.far } = this.rigUp(this.shot)); this.scatter(); }
@@ -487,8 +497,8 @@ export class Sea {
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mirror.fbo); gl.viewport(0, 0, this.mirror.w, this.mirror.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const real = (kit && this.sailing) || this.plain;
-    this.things(real, multiply(this.vp, FLIP), [this.eye[0], -this.eye[1], this.eye[2]], 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT);
+    this.things(real, multiply(this.vp, FLIP), [this.eye[0], -this.eye[1], this.eye[2]], 0); this.title(real, multiply(this.vp, FLIP), [this.eye[0], -this.eye[1], this.eye[2]]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     // Left of the split the scene as it is, right of it the same scene with the working shown.
     const cut = this.xray && kit ? Math.round(clamp(this.split) * W) : W;
@@ -496,8 +506,11 @@ export class Sea {
     for (const [set, from, to] of [[real, 0, cut], [this.xray!, cut, W]] as const) {
       if (to <= from) continue;
       if (cut < W) gl.scissor(from, 0, to - from, H);
-      if (!this.skips(0)) this.water(set);
+      // The water comes last, so the card needn't work it out behind a sail. Under sail it has a depth of its own, and hulls dip into it.
+      if (kit && !this.skips(0)) this.water(set);
       this.things(set, this.vp, this.eye, kit ? 9 : 0);
+      if (!kit && !this.skips(0)) this.water(set);
+      this.title(set, this.vp, this.eye);
     }
     const show = clamp((this.progress - 0.42) * 2);
     if (this.lights.count && this.lights.vao && show > 0) {
@@ -513,7 +526,7 @@ export class Sea {
   /** The next strip of cloud, lit by the sun where it stands on screen and by the light on the boats. */
   private blow() {
     const { sky } = this, low = sky.disc * (1 - sky.stars) * 0.6; this.gl.bindVertexArray(this.empty);
-    this.clouds.step(this.time + (this.shot.blown ?? 0), this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!this.kit, !!this.options.still || this.lazy);
+    this.clouds.step(this.time + (this.shot.blown ?? 0), this.cover, norm(add(add(scale(norm(sky.from), 1 - low), scale(this.sun, low)), [0, 0.12, 0])), !!this.kit, !!this.options.still, this.pace.weak);
   }
 
   /** The way to the sun, or to the moon at night. */
@@ -526,7 +539,7 @@ export class Sea {
     const { gl, sky, time: t, kit, sun } = this;
     gl.useProgram(p); gl.bindVertexArray(this.empty);
     // Under sail the water writes its own depth, so a wave can hide a hull behind it.
-    if (kit) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); } else gl.disable(gl.DEPTH_TEST);
+    gl.depthFunc(kit ? gl.ALWAYS : gl.LEQUAL);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.mirror.colour); gl.uniform1i(u.mirror, 1);
     gl.uniform3fv(u.eye, this.eye); ['right', 'up', 'ahead'].forEach((n, i) => gl.uniform3fv(u[n], this.basis[i])); gl.uniform2f(u.lens, this.tan * this.aspect, this.tan); gl.uniform2f(u.size, this.canvas.width, this.canvas.height); gl.uniformMatrix4fv(u.vp, false, this.vp);
     for (const n of ['low', 'high', 'near', 'deep', 'glow'] as const) gl.uniform3fv(u[n], sky[n]);
@@ -542,7 +555,7 @@ export class Sea {
     gl.uniform1i(u.hullCount, this.near.length); gl.uniform4fv(u.hulls, this.near.flatMap((b) => [b.at[0], b.at[1], b.size, 0])); gl.uniform2fv(u.turns, this.near.flatMap((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]));
     gl.uniform4fv(u.rings, Array.from({ length: 6 }, (_, i) => this.rings[i]).flatMap((q) => (q ? [q.x, q.z, q.age, q.force] : [0, 0, 0, 0])));
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.count(1);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+    gl.depthFunc(gl.LESS);
   }
   private count(triangles: number) { this.stats.calls++; this.stats.triangles += triangles; }
 
@@ -568,7 +581,7 @@ export class Sea {
     const reef = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([60, 95, 100, 0]));
     const picture = new Image(); picture.src = reefPicture;
     this.settled = picture.decode().then(() => { if (gl.isContextLost()) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, reef); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture); this.nudge(); }, () => {});
-    this.isle = { land: { vao: land, count: ground.order.length }, trees, each: list, groves, survey: map, reef, leaves };
+    this.isle = { land: { vao: land, count: ground.order.length }, tiles: ground.tiles, trees, each: list, groves, survey: map, reef, leaves };
   }
   /** Hands a program the maps of the island. */
   private maps(u: Program['u']) {
@@ -576,56 +589,70 @@ export class Sea {
     for (const [n, i] of [['survey', 5], ['reef', 6], ['leaves', 7]] as const) if (u[n]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, isle[n]); gl.uniform1i(u[n], i); }
     if (u.isle) gl.uniform4f(u.isle, AREA[0], AREA[1], MAP[0] * 8, MAP[1] * 8);
   }
+  /** Could something on the water at this spot be in the picture? `room` is how far it reaches, in metres. */
+  private sees(x: number, z: number, room: number) {
+    const { eye, basis: [right, , fwd] } = this, dx = x - eye[0], dz = z - eye[2], wide = this.tan * this.aspect, ahead = dx * fwd[0] - eye[1] * fwd[1] + dz * fwd[2];
+    return ahead > -room && Math.abs(dx * right[0] + dz * right[2]) - Math.max(ahead, 0) * wide < room * Math.hypot(1, wide);
+  }
   /** Trees close by are drawn leaf by leaf, those further off with fewer cards, and the far shore with one card each. */
   private island({ land, tree }: Trio, light: (u: Program['u']) => void, less: number) {
     const { gl, isle, eye } = this; if (!isle) return;
-    gl.useProgram(land.p); light(land.u); this.maps(land.u); gl.bindVertexArray(isle.land.vao); gl.drawElements(gl.TRIANGLES, isle.land.count, gl.UNSIGNED_INT, 0); this.count(isle.land.count / 3);
     gl.useProgram(tree.p); light(tree.u); this.maps(tree.u); gl.uniform1f(tree.u.wind, this.wind); gl.bindBuffer(gl.ARRAY_BUFFER, isle.each); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    const [right, , fwd] = this.basis, wide = this.tan * this.aspect, slope = Math.hypot(1, wide), size = EACH * 4;
-    for (const g of isle.groves) {
-      const x = g.mid[0] - eye[0], z = g.mid[1] - eye[2], far = Math.hypot(x, z), ahead = x * fwd[0] + z * fwd[2], aside = Math.abs(x * right[0] + z * right[2]);
-      if (aside - ahead * wide > BLOCK * 0.75 * slope || ahead < -BLOCK) continue; // not in the picture
-      const fine = far < 150 / less ? 0 : far < 430 / less ? 1 : 2, m = isle.trees[g.kind][fine];
+    const size = EACH * 4;
+    const level = (g?: Grove) => { if (!g || !this.sees(...g.mid, BLOCK * 0.75)) return -1; const far = Math.hypot(g.mid[0] - eye[0], g.mid[1] - eye[2]); return far < 150 / less ? 0 : far < 430 / less ? 1 : 2; };
+    for (let i = 0; i < isle.groves.length; i++) {
+      const g = isle.groves[i], fine = level(g); if (fine < 0) continue;
+      const m = isle.trees[g.kind][fine]; let { many } = g; while (fine === 2 && level(isle.groves[i + 1]) === 2) many += isle.groves[++i].many; // from far away they are all the same card
       gl.uniform1f(tree.u.flat_, fine === 2 ? 1 : 0); gl.bindVertexArray(m.vao); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, size, g.first * size); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, size, g.first * size + 16);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.count, g.many); this.count((m.count * g.many) / 3);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.count, many); this.count((m.count * many) / 3);
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    // The ground last: hardly any of it shows between the trees.
+    gl.useProgram(land.p); light(land.u); this.maps(land.u); gl.bindVertexArray(isle.land.vao);
+    // Most of the island lies outside the picture, above all on a phone. Tiles next to each other in the list go in one call.
+    for (let i = 0; i < isle.tiles.length; i++) {
+      if (!this.sees(...isle.tiles[i].mid, TILE * 0.75 + 16)) continue;
+      const { first } = isle.tiles[i]; let { many } = isle.tiles[i]; while (i + 1 < isle.tiles.length && this.sees(...isle.tiles[i + 1].mid, TILE * 0.75 + 16)) many += isle.tiles[++i].many;
+      gl.drawElements(gl.TRIANGLES, many, gl.UNSIGNED_INT, first * 4); this.count(many / 3);
+    }
   }
 
   private get haze() { return mix(0.0026, 0.0010, this.progress) * (1 + this.cover * 0.5); }
 
   /** Name, boats and sails, for one camera. */
   private things(set: Trio, vp: Mat, eye: V3, dive: number) {
-    const { gl, sky, time: t } = this, { name } = this.more, { rig, sail } = set, xray = rig === this.xray?.rig;
+    const { gl, sky, time: t } = this, { rig, sail } = set, xray = rig === this.xray?.rig;
     const light = (u: Program['u']) => {
       gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.low, sky.low); gl.uniform1f(u.haze, this.haze); gl.uniform1f(u.t, t); gl.uniform1f(u.lamp, sky.lamp); gl.uniform1f(u.dive, dive); if (u.stars) gl.uniform1f(u.stars, sky.stars);
       for (const n of ['ambient', 'key', 'through', 'from'] as const) if (u[n]) gl.uniform3fv(u[n], sky[n]);
     };
-    if (this.shot.island && !this.skips(1)) this.island(set, light, (dive || eye[1] > 0 ? 1 : 2.2) * (this.canvas.clientWidth < 700 ? 1.6 : 1));
-    if (this.name && this.progress < 0.7) {
-      const { p, u } = name; gl.useProgram(p); gl.bindVertexArray(this.grids[1].vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.name.texture); gl.uniform1i(u.letters, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.corner, this.name.corners);
-      gl.uniform3fv(u.ink, ((xray ? '#7fd8ff' : sky.ink).match(/\w\w/g) ?? []).map((c) => parseInt(c, 16) / 255)); gl.uniform1f(u.show, 1 - clamp((this.progress - 0.08) * 5)); gl.uniform3fv(u.eye, eye);
-      gl.drawElements(gl.TRIANGLES, this.grids[1].count, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.disable(gl.BLEND); this.count(this.grids[1].count / 3);
-    }
-    const all = [...this.far, ...this.near], detail = (b: Afloat) => (b.cloth ? 0 : 1);
+    const mirrored = eye[1] < 0, small = this.canvas.clientWidth < 700, all = [...this.far, ...this.near].filter((b) => this.sees(b.at[0], b.at[1], b.size * 2.4));
     gl.useProgram(rig.p); light(rig.u);
     if (!this.skips(2)) for (const b of all) {
-      const mesh = this.rigs[detail(b)]; gl.bindVertexArray(mesh.vao); gl.uniformMatrix4fv(rig.u.model, false, b.m); gl.uniform3fv(rig.u.trim, b.trim.flatMap(linear)); gl.uniform1f(rig.u.boom, b.boom ?? 0); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); this.count(mesh.count / 3);
+      const mesh = this.rigs[b.cloth && !(mirrored && small) ? 0 : 1]; gl.bindVertexArray(mesh.vao); gl.uniformMatrix4fv(rig.u.model, false, b.m); gl.uniform3fv(rig.u.trim, dress(b).trim); gl.uniform1f(rig.u.boom, b.boom ?? 0); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); this.count(mesh.count / 3);
     }
     gl.useProgram(sail.p); light(sail.u); gl.uniform3fv(sail.u.corner, SAIL.flat()); gl.uniform2fv(sail.u.span, SAIL_SPAN); gl.uniform1f(sail.u.wind, this.wind); gl.uniform1i(sail.u.sheet, 2); gl.uniform1f(sail.u.stitches, 0);
     if (xray) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     if (!this.skips(3)) for (const b of all) {
-      const mesh = this.grids[detail(b)], sum = b.stripes.reduce((n, s) => n + s[1], 0), cols: number[] = [], stops: number[] = []; let at = 0;
-      for (const [c, w] of b.stripes) { stops.push(at / sum); at += w; cols.push(...linear(c)); }
-      for (const c of b.points ?? []) cols.push(...linear(c));
-      while (cols.length < 36) cols.push(0); while (stops.length < 12) stops.push(2);
+      const mesh = this.grids[b.cloth ? (mirrored ? 1 : 0) : 2], { cols, stops } = dress(b);
       if (b.sheet) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, b.sheet); }
       gl.uniform1f(sail.u.simulated, b.cloth ? 1 : 0); gl.uniform1f(sail.u.seed, b.seed); gl.uniform1f(sail.u.boom, b.boom ?? 0); gl.uniform1f(sail.u.turned, 1 - (b.belly ?? 1)); gl.uniform1i(sail.u.kind, b.points || b.kind !== 1 ? b.kind : 0); gl.uniform1i(sail.u.count, b.stripes.length);
       gl.uniform3fv(sail.u.cols, cols); gl.uniform1fv(sail.u.stops, stops); gl.uniformMatrix4fv(sail.u.model, false, b.m);
       gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0); this.count(mesh.count / 3);
     }
     if (xray) gl.disable(gl.BLEND);
+    // Behind the sails there is no need to draw an island.
+    if (this.shot.island && !this.skips(1)) this.island(set, light, (dive || eye[1] > 0 ? 1 : 2.2) * (this.canvas.clientWidth < 700 ? 1.6 : 1));
+  }
+  /** The name on the horizon. It lets the sky through, so it comes after everything behind it. */
+  private title({ rig }: Trio, vp: Mat, eye: V3) {
+    const { gl, sky } = this, { name } = this.more, xray = rig === this.xray?.rig;
+    if (this.name && this.progress < 0.7) {
+      const { p, u } = name; gl.useProgram(p); gl.bindVertexArray(this.grids[2].vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.name.texture); gl.uniform1i(u.letters, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.corner, this.name.corners);
+      gl.uniform3fv(u.ink, ((xray ? '#7fd8ff' : sky.ink).match(/\w\w/g) ?? []).map((c) => parseInt(c, 16) / 255)); gl.uniform1f(u.show, 1 - clamp((this.progress - 0.08) * 5)); gl.uniform3fv(u.eye, eye);
+      gl.drawElements(gl.TRIANGLES, this.grids[2].count, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); gl.disable(gl.BLEND); this.count(this.grids[2].count / 3);
+    }
   }
 
   // ---------- Pointing at things ----------

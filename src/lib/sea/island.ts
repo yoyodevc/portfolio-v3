@@ -60,7 +60,10 @@ export function canopy(x: number, z: number): number {
 
 const color = (h: string): V3 => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as V3;
 /** Nine numbers for each corner: place, normal and colour. A colour of -1 is ground: the shader puts it at its height, plus the y given here. */
-export function* buildLand(): Parts<{ at: Float32Array; order: Uint32Array }> {
+/** The ground is cut into square tiles, so the ones outside the picture can be left out. `first` and `many` count corners. */
+export const TILE = 320;
+export type Tile = { mid: V2; first: number; many: number };
+export function* buildLand(): Parts<{ at: Float32Array; order: Uint32Array; tiles: Tile[] }> {
   const at: number[] = [], order: number[] = [], put = (...v: number[]) => at.push(...v) / 9 - 1;
   // Fine cells along the beach, coarse ones behind it, where only tree tops show.
   const m = survey(), [w, h] = MAP;
@@ -92,7 +95,15 @@ export function* buildLand(): Parts<{ at: Float32Array; order: Uint32Array }> {
     if (s < 11 || s > 44 || canopy(x, z) > 5.5 || built.some(([a, b]) => Math.hypot(a - x, b - z) < 8.5)) continue;
     built.push([x, z]); const [a, b] = shoreward(x, z); house(x, ground(x, z), z, 4.5 + next() * 3, 3.6 + next() * 2, 2.5 + next() * 0.8, Math.atan2(b, a) + (next() < 0.5 ? 0 : Math.PI / 2) + (next() - 0.5) * 0.2, walls[Math.floor(next() * walls.length)], roofs[Math.floor(next() * roofs.length)], 0.9);
   }
-  return { at: new Float32Array(at), order: new Uint32Array(order) };
+  const tiles = new Map<string, { mid: V2; order: number[] }>();
+  for (let n = 0; n < order.length; n += 3) {
+    if (n % 30000 === 0) yield;
+    const i = Math.floor(at[order[n] * 9] / TILE), j = Math.floor(at[order[n] * 9 + 2] / TILE), key = `${i},${j}`; let t = tiles.get(key); if (!t) tiles.set(key, (t = { mid: [(i + 0.5) * TILE, (j + 0.5) * TILE], order: [] }));
+    t.order.push(order[n], order[n + 1], order[n + 2]);
+  }
+  const sorted = new Uint32Array(order.length), list: Tile[] = []; let first = 0;
+  for (const t of tiles.values()) { sorted.set(t.order, first); list.push({ mid: t.mid, first, many: t.order.length }); first += t.order.length; }
+  return { at: new Float32Array(at), order: sorted, tiles: list };
 }
 /** Picnic cottages on the beach: middle and width. */
 export const cottages: [x: number, z: number, wide: number][] = ([[-34, 4.6], [-19, 3.8], [29, 5.2], [46, 4.2]] as const).map(([x, wide]) => { let z = -130; while (inland(x, z) < 15.5 && z > -400) z -= 0.5; return [x, z, wide]; });
@@ -193,6 +204,7 @@ export function* plant(share = 1): Parts<{ each: Float32Array; groves: Grove[] }
     }
   }
   const all: number[] = [], groves: Grove[] = [];
-  for (const { mid, kind, each } of blocks.values()) { groves.push({ mid, kind, first: all.length / EACH, many: each.length / EACH }); for (const v of each) all.push(v); }
+  // Strip by strip, the nearest first, so that what is hidden needn't be worked out, and blocks next to each other in the picture are next to each other in the list too.
+  for (const { mid, kind, each } of [...blocks.values()].sort((a, b) => a.mid[0] - b.mid[0] || b.mid[1] - a.mid[1])) { groves.push({ mid, kind, first: all.length / EACH, many: each.length / EACH }); for (const v of each) all.push(v); }
   return { each: new Float32Array(all), groves };
 }
