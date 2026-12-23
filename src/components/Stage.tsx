@@ -6,7 +6,7 @@ import { projects, setOut } from '../lib/sea/kit.ts';
 import { add, bow, clamp, point as place, scale, starboard, type V3 } from '../lib/sea/math.ts';
 import { heading, KNOT, point as wayOf, polar, wrap } from '../lib/sea/sailing.ts';
 import type { Sea } from '../lib/sea/scene.ts';
-import { places, seats, type Seat, type Voyage } from '../lib/sea/voyage.ts';
+import { ISLAND, places, seats, type Seat, type Voyage } from '../lib/sea/voyage.ts';
 import { Sound } from '../lib/sound.ts';
 import { weather } from '../lib/weather.ts';
 import { work } from '../lib/work.ts';
@@ -14,7 +14,8 @@ import Arrow from './Arrow.tsx';
 import Engine from './Engine.tsx';
 import './stage.css';
 
-const stops = projects.map((id) => work.find((w) => w.id === id)!);
+/** Where you can sail to, in the order of `places`: the three projects, and then the island. */
+const stops = [...projects.map((id) => work.find((w) => w.id === id)!), { id: 'island', title: 'Great Santa Cruz Island', summary: 'The sand is pink because crushed red coral is mixed into it.' }];
 const seatName: Record<Seat, string> = { chase: 'Behind the boat', deck: 'On deck', above: 'From above' };
 const deg = (r: number) => (r * 180) / Math.PI;
 const keys: Record<string, [side: number, rope: number]> = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
@@ -56,7 +57,7 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
 
       const roof = W < 1200 && v.goal !== null ? 168 : 108, first = root.current?.dataset.open !== undefined && W > 768 ? 360 : 0, set: number[][] = []; // clear of the hint and of the engine's panel
       // The flag of the place you sail to finds its spot first, the others make room for it.
-      for (const i of [0, 1, 2].sort((a, b) => Number(b === v.goal) - Number(a === v.goal))) {
+      for (const i of stops.map((_, n) => n).sort((a, b) => Number(b === v.goal) - Number(a === v.goal))) {
         const [x, z] = places[i], turn = wrap(me.yaw - heading(x - me.x, z - me.z)), flag = flags.current[i];
         pins.current[i]?.setAttribute('transform', `rotate(${deg(turn).toFixed(1)})`);
         if (!flag) continue;
@@ -64,7 +65,7 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
         // Out of view, the flag waits at the side you have to turn to.
         const mid = seen ? clamp(px, first + edge, W - edge) : turn > 0 ? W - edge : first + edge, left = mid - wide / 2;
         let top = (seen ? clamp(py, roof, H * 0.55) : H * 0.34) - high;
-        for (let n = 0; n < 3; n++) for (const [l, t, w] of set) if (v.at !== i && left < l + w + 6 && left + wide + 6 > l && Math.abs(top - t) < high + 6) top = t + high + 8;
+        for (let n = 0; n < 4; n++) for (const [l, t, w] of set) if (v.at !== i && left < l + w + 6 && left + wide + 6 > l && Math.abs(top - t) < high + 6) top = t + high + 8;
         if (v.at !== i) set.push([left, top, wide]);
         flag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
         flag.dataset.side = seen ? '' : turn > 0 ? 'right' : 'left'; flag.style.opacity = v.at === i ? '0' : String(clamp(v.age - 2.2));
@@ -152,7 +153,7 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
           <div key={arrived.id} data-project={arrived.id}>
             <h2>{arrived.title}</h2>
             <p>{arrived.summary}</p>
-            <a className="btn primary" href={`/work/${arrived.id}`}><span>Read the case study</span> <Arrow /></a>
+            {now.at !== ISLAND && <a className="btn primary" href={`/work/${arrived.id}`}><span>Read the case study</span> <Arrow /></a>}
           </div>
         )}
       </div>

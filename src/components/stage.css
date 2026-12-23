@@ -27,6 +27,7 @@
 .flag[data-goal]::after { background-color: var(--sun); }
 .flag[data-goal][data-side]:not([data-side=''])::after { background: none; border-color: var(--sun); }
 .flag[data-goal] span:last-child { color: var(--navy); }
+.stage [data-project='island'] { --p: #ff8fa3; }
 .stage [data-project='personal-password'] { --p: #00a868; }
 .stage [data-project='lot-selector'] { --p: #2f74ff; }
 .stage [data-project='drrmo-eams'] { --p: #ff4757; }

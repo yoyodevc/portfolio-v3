@@ -1,5 +1,6 @@
 // The places the camera can stand, and who is on the water there.
 import { YELLOW, WHITE, RED, GREEN, BLUE, ORANGE, PINK, CYAN, NIGHT, paints, type Boat, type Paint } from './boats.ts';
+import { inland } from './island.ts';
 import { clamp, mix, mix3, random, smooth, type V3 } from './math.ts';
 
 export type Camera = { eye: V3; target: V3 };
@@ -20,6 +21,8 @@ export type Shot = {
   crowd?: number;
   camera: (aspect: number, progress: number) => Camera;
   calm: (aspect: number) => number;
+  /** Great Santa Cruz Island lies in the background. */
+  island?: true;
 };
 
 export const FOV = 34, TAN = Math.tan((FOV / 2) * (Math.PI / 180));
@@ -50,7 +53,7 @@ function fleet(aspect: number): Boat[] {
     const x = wide ? mix(-0.05, 1.02, next()) : mix(-0.95, 0.95, next()), y = wide ? mix(-0.80, HORIZON - 0.05, next() ** 0.7) : mix(-0.12, HORIZON - 0.05, next() ** 0.8);
     const d = [0, 1, 2].map((i) => f[i] + r[i] * x * aspect * TAN + u[i] * y * TAN), k = OVER.eye[1] / -d[1], at: [number, number] = [OVER.eye[0] + d[0] * k, OVER.eye[2] + d[2] * k];
     // Keep room between them, both on the water and on screen.
-    if (d[1] >= 0 || k > 420 || out.some((b) => Math.hypot(b.at[0] - at[0], (b.at[1] - at[1]) * 0.8) < 7.5 + k * 0.012)) continue;
+    if (d[1] >= 0 || k > 420 || inland(...at) > -22 || out.some((b) => Math.hypot(b.at[0] - at[0], (b.at[1] - at[1]) * 0.8) < 7.5 + k * 0.012)) continue;
     const set = bolts[Math.floor(next() * bolts.length)], from = Math.floor(next() * set.length), base = patterns[Math.floor(next() * patterns.length)];
     out.push({ ...base, stripes: next() < 0.45 ? base.stripes : Array.from({ length: 7 }, (_, i) => [set[(i + from) % set.length], 0.6 + next() * 0.8]), trim: trims[Math.floor(next() * trims.length)], at, size: 3.1 + next() * 0.6, yaw: 0.28 + (next() - 0.5) * 0.35, seed: next() });
   }
@@ -71,7 +74,7 @@ export const shots: Record<ShotName, Shot> = {
     boats: (a) => tall(a)
       ? [put(paints.morning, 0.3, 3, -0.36, 0.165, a, 0.30), put(paints.garden, 0.11, 3.4, 0.66, 0.44, a, 0.34)]
       : [put(paints.morning, 0.3, 3, -0.08, 0.25, a, 0.30), put(paints.fiesta, 0.62, 3.3, 0.28, 0.68, a, 0.26), put(paints.garden, 0.11, 3.4, 0.76, 1.2, a, 0.32)],
-    fleet, crowd: 20000,
+    fleet, crowd: 20000, island: true,
     camera: (a, p) => {
       const c = level([0, 1, 0], tall(a) ? -0.06 : -0.12), k = lift(p), rise = k ** 1.35;
       return { eye: [mix(c.eye[0], OVER.eye[0], k), mix(c.eye[1], OVER.eye[1], rise), mix(c.eye[2], OVER.eye[2], k)], target: mix3([c.target[0], c.target[1], c.target[2]], OVER.target, k ** 1.15) };
@@ -80,6 +83,7 @@ export const shots: Record<ShotName, Shot> = {
   },
   // The end of the home page: a line of boats coming home.
   harbour: {
+    island: true,
     sun: (a) => (tall(a) ? -1.5 : -3), sink: () => 0.6, moon: (a) => (tall(a) ? [5.6, 4.4] : [14, 10]),
     boats: (a) => tall(a)
       ? [put(paints.morning, 0.9, 3, -0.66, 0.21, a, 0.3), put(paints.fiesta, 0.62, 3.2, 0.02, 0.25, a, 0.26), put(paints.garden, 0.31, 3.4, 0.80, 0.31, a, 0.34)]

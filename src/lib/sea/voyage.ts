@@ -1,6 +1,7 @@
-// A trip around the bay: your boat, the boats that sail along, three moored boats to visit, and the
-// camera behind you. It moves everything and draws nothing; scene.ts does the drawing.
+// A trip around the bay: your boat, the boats that sail along, three moored boats and an island to
+// visit, and the camera behind you. It moves everything and draws nothing; scene.ts does the drawing.
 import type { Boat } from './boats.ts';
+import { ground, inland, LANDING, shoreward } from './island.ts';
 import { add, bow, clamp, mix, mix3, model, point, random, scale, smooth, starboard, type Mat, type V2, type V3 } from './math.ts';
 import { heading, Pilot, press, sail, wrap, type Air, type Push, type Vessel } from './sailing.ts';
 import { height, MIDDLE, numbers, type Numbers } from './waves.ts';
@@ -16,8 +17,9 @@ export const seats: Seat[] = ['chase', 'deck', 'above'];
 /** Where the wind goes in the scene. It fills the sails the way they hang on the home page. */
 export const WIND: V2 = [-0.64, 0.768];
 const across: V2 = [-0.768, -0.64];
-/** Where the three projects lie. They stand across the wind, so every one can be reached from every other without tacking. */
-export const places: V2[] = [[-49, -68], [-119, -78], [-141, -148]];
+/** Where the three projects lie, and last the sandbar of the island. They stand across the wind, so every one can be reached from every other without much tacking. */
+export const places: V2[] = [[-49, -68], [-119, -78], [-141, -148], LANDING];
+export const ISLAND = 3;
 /** Close enough to look around. */
 export const NEAR = 17;
 
@@ -56,9 +58,10 @@ export class Voyage {
 
   readonly mine: Ship;
   readonly marks: Ship[];
+  readonly fleet: Ship[];
 
   constructor(mine: Ship, along: Ship[], marks: Ship[], fleet: Ship[]) {
-    this.mine = mine; this.marks = marks;
+    this.mine = mine; this.marks = marks; this.fleet = fleet;
     const vessel = (b: Boat): Vessel => ({ x: b.at[0], z: b.at[1], yaw: b.yaw, ahead: 1.2, slip: 0, turn: 0, boom: 0 });
     this.me = vessel(mine); this.gaze = mine.yaw;
     this.crew = along.map((ship, i) => ({ ship, v: vessel(ship), pilot: new Pilot(), lane: i ? -27 : 34, lead: i ? 16 : 66 }));
@@ -69,6 +72,8 @@ export class Voyage {
       home: i % 2 ? ship.at : [-30 - next() * 190, 40 - next() * 250],
     }));
     for (const r of this.rounds) if (Math.min(...[[0, -10] as V2, ...places].map((p) => Math.hypot(p[0] - r.home[0], p[1] - r.home[1]))) < 34) r.home = [r.home[0] + 60, r.home[1] - 90];
+    // Nobody sails over the island: a boat that would, gets its water closer to you.
+    for (const r of this.rounds) while (dry(r.home, r.wide + 6)) r.home = [r.home[0], r.home[1] + 12];
   }
 
   /** Takes the tiller, or lets go. */
@@ -97,7 +102,8 @@ export class Voyage {
 
     // The boats that keep you company have a place beside you. They wait for you, and hurry when they are late.
     for (const c of this.crew) {
-      const f = bow(me.yaw), s = starboard(me.yaw), spot: V2 = [me.x + f[0] * c.lead + s[0] * c.lane, me.z + f[1] * c.lead + s[1] * c.lane], late = (spot[0] - c.v.x) * f[0] + (spot[1] - c.v.z) * f[1];
+      const f = bow(me.yaw), s = starboard(me.yaw), beside = (lane: number): V2 => [me.x + f[0] * c.lead + s[0] * lane, me.z + f[1] * c.lead + s[1] * lane];
+      const own = beside(c.lane), spot = inland(...own) > -16 ? beside(-c.lane * 0.5) : own, late = (spot[0] - c.v.x) * f[0] + (spot[1] - c.v.z) * f[1];
       const aim: V2 = [spot[0] + f[0] * 22, spot[1] + f[1] * 22];
       const push = sail(c.v, { rudder: c.pilot.steer(c.v, aim, this.air) }, { ...this.air, speed: this.air.speed * clamp(0.9 + late * 0.02, 0.4, 1.6) }, dt);
       if (this.at !== null) c.v.ahead *= Math.exp(-dt * 0.5);
@@ -152,6 +158,9 @@ export class Voyage {
       if (v === this.me) this.splash = Math.max(this.splash, clamp((room - d) * 0.4) * clamp(v.ahead / 3));
     };
     for (const a of all) {
+      // Shallow water slows a boat down, and the sand stops it before the land does.
+      const deep = -inland(a.v.x, a.v.z), hold = clamp((9 - deep) / 6);
+      if (hold) { const [x, z] = shoreward(a.v.x, a.v.z), k = hold * 3.2 * dt; a.v.x -= x * k; a.v.z -= z * k; a.v.ahead *= Math.exp(-dt * hold * 2.2); }
       for (const b of all) if (a !== b) away(a.v, b.v.x, b.v.z, b.v === this.me ? 13 : 6.2, a.v !== this.me); // the others give way to you
       for (const m of this.marks) away(a.v, m.at[0], m.at[1], 8.6);
       for (const r of this.rounds) away(a.v, r.ship.at[0], r.ship.at[1], 6.4);
@@ -166,7 +175,7 @@ export class Voyage {
   get aboard() { return smooth(clamp(this.age / 3.2)); }
 
   camera(aspect: number, look: V2, dt: number): View {
-    const view = this.stand(aspect, look, dt); this.eye = [view.eye[0], view.eye[2]]; return view;
+    const view = this.stand(aspect, look, dt), land = ground(view.eye[0], view.eye[2]) + 1.4; if (view.eye[1] < land) view.eye[1] = land; this.eye = [view.eye[0], view.eye[2]]; return view;
   }
   private stand(aspect: number, look: V2, dt: number): View {
     const { me, mine } = this, narrow = aspect < 0.8;
@@ -191,6 +200,9 @@ export class Voyage {
     return { eye: add(mix3(this.from.eye, to.eye, k), scale([0, 1, 0], Math.sin(k * Math.PI) * 1.6)), target: mix3(mix3(this.from.target, to.target, smooth(k)), [me.x, 1.6, me.z], Math.sin(k * Math.PI) * 0.8), fov: mix(this.from.fov, to.fov, k) };
   }
 }
+
+/** Is there land within `far` metres, along the wind or across it? */
+const dry = ([x, z]: V2, far: number) => { for (let i = 0; i < 24; i++) { const a = (i / 12) * Math.PI; for (const k of [0.5, 1]) if (inland(x + Math.cos(a) * far * k, z + Math.sin(a) * far * k) > -9) return true; } return inland(x, z) > -9; };
 
 /** Far waves lie flat: from there you would not see their height, and the picture stays calm. */
 export const fade = (far: number) => Math.exp(-far * 0.012);

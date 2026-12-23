@@ -22,7 +22,7 @@ export const SEA_F = (waves = WAVES) => `#version 300 es
 precision highp float; precision highp int; in vec2 p; out vec4 o;
 uniform vec3 eye, right, up, ahead; uniform vec2 lens; uniform mat4 vp; uniform sampler2D mirror; uniform vec2 size;
 uniform vec3 low, high, near, deep, glow, sun; uniform float disc, stars, lamp, t, wind, cover, phase, haze, calm, drift;
-uniform vec4 hulls[8]; uniform vec2 turns[8]; uniform int hullCount; uniform vec4 rings[6];
+uniform sampler2D depths; uniform vec4 isle; uniform float ashore; uniform vec4 hulls[8]; uniform vec2 turns[8]; uniform int hullCount; uniform vec4 rings[6];
 ${NOISE}
 vec3 sky(vec3 d, float full){
   float y=max(d.y,0.), k=1.-exp(-y*4.4); vec3 c=mix(low,high,pow(k,.86));
@@ -108,7 +108,12 @@ void main(){
   vec3 n=normalize(vec3(-g.x,1.,-g.y)), r=reflect(d,n); r.y=abs(r.y);
   float fres=.02+.98*pow(1.-clamp(dot(n,-d),0.,1.),5.);
   vec3 base=mix(near,deep,smoothstep(.0,.30,fall)); base*=.86+wv.x*.42; base+=near*pow(clamp(wv.x*1.25,0.,1.),3.)*.20*(1.-stars*.6);
-  vec3 c=mix(base,sky(r,0.),clamp(fres*.62,0.,.70)*mix(1.,.55,calm*smoothstep(.02,.12,fall)));
+  // around the island: clear water over pink sand and reef, then a line of foam where it meets the beach
+  vec2 chart_=(P.xz-isle.xy)/isle.zw; float shoal=0.;
+  if(ashore>.5&&min(chart_.x,chart_.y)>0.&&max(chart_.x,chart_.y)<1.){ float deepn=9.-textureLod(depths,chart_,0.).r*12.75+wv.x*.25; shoal=exp(-max(deepn,0.)*.50)*smoothstep(8.4,5.,deepn);
+    float bright=dot(low,vec3(.3,.5,.2))*(1.-stars*.62), reef=smoothstep(.50,.66,fbm(P.xz*.11+5.))*smoothstep(.5,1.6,deepn); vec3 clear=mix(vec3(1.,.74,.70),vec3(.22,.80,.76),smoothstep(-.1,1.5,deepn)); clear=mix(clear,vec3(.10,.42,.46),reef*.6);
+    base=mix(base,clear*bright*(.82+wv.x*.5),shoal*.92); float surf=deepn+.30*sin(t*.55+P.x*.12)+.35*(fbm(P.xz*.5)-.5); foam+=smoothstep(.42,.12,abs(surf-.22))*smoothstep(.30,.55,fbm(P.xz*1.4+vec2(t*.2,0.)))*.9; }
+  vec3 c=mix(base,sky(r,0.),clamp(fres*.62,0.,.70)*(1.-shoal*.45)*mix(1.,.55,calm*smoothstep(.02,.12,fall)));
   // boats in the water: follow the reflected ray a little way and look that spot up in the mirrored picture
   vec3 q=P+r*clamp(far*.30,1.2,16.); vec4 m=vp*vec4(q.x,-q.y,q.z,1.); vec2 uv=m.xy/m.w*.5+.5; vec4 im=texture(mirror,clamp(uv,.001,.999));
 #ifdef SAILING
@@ -243,3 +248,57 @@ void main(){ vec4 v=texture(from,kind==1?vec2(q.x,1.-q.y):q); vec3 c=vec3(.018,.
   if(kind==1){ c=mix(c,v.r>0.?vec3(1.,.55,.08):vec3(.05,.5,1.),clamp(abs(v.r)*9.,0.,1.)); c+=vec3(.9)*v.b*.55; } // the wake: up is orange, down is blue
   if(kind==2) c=clamp(.5+vec3(v.xy*7.,v.z*2.6-.25),0.,1.); // the cloth: each pixel is one point of the sail
   o=vec4(c,1.); }`;
+
+// ---------- Great Santa Cruz Island (see island.ts) ----------
+export const LAND_V = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; uniform mat4 vp; out vec3 at, vn, vc; void main(){ at=p; vn=n; vc=c; gl_Position=vp*vec4(p,1.); }`;
+// Sand where the ground is low, wet and darker at the water, leaves and grass further up.
+export const LAND_F = `#version 300 es
+precision highp float; in vec3 at, vn, vc; out vec4 o; uniform vec3 ambient, key, from; uniform float lamp, t, dive;
+${NOISE}${AIR}
+void main(){ if(at.y<.0-dive) discard;
+#ifdef XRAY
+  float h=at.y*2., w=fwidth(h), ring=1.-smoothstep(.0,w*1.3,.5-abs(fract(h)-.5)); vec3 lines=mix(vec3(1.,.45,.62),vec3(.35,1.,.6),smoothstep(2.6,4.2,at.y)); o=vec4(mix(vec3(.03,.05,.13),vc.x<0.?lines:vec3(1.,.8,.3),vc.x<0.?ring*.9*smoothstep(1.2,.3,w):.6),1.); // a line for every half metre of height
+#else
+  vec3 n=normalize(vn), l=normalize(from), c=vc; float far=length(at-eye);
+  if(vc.x<0.){ float grain=fbm(at.xz*.9), coral=fbm(at.xz*.16+3.), wash=.35+.22*sin(at.x*.12+t*.55)+.12*sin(at.z*.3-t*.8);
+    vec3 dry=mix(vec3(.94,.54,.52),vec3(.98,.71,.67),grain), pink=mix(dry,vec3(.88,.31,.38),smoothstep(.40,.70,coral)*.55);
+    // Close up it is white sand with crumbs of red coral and bits of shell; from the boat that mixes to pink.
+    vec2 fine=fwidth(at.xz); float close=exp(-far*.045), clear=smoothstep(.09,.025,max(fine.x,fine.y)); if(close>.02){ float crumb=mix(.5,noise(at.xz*13.+at.zx*3.3),clear), bit=mix(.5,noise(at.xz*19.-at.zx*5.+7.),clear); vec3 sand=mix(vec3(.97,.80,.74),vec3(.90,.62,.58),fbm(at.xz*3.)); sand=mix(sand,vec3(.86,.36,.38),smoothstep(.62,.84,crumb)*.8); sand=mix(sand,vec3(1.),smoothstep(.74,.86,bit)); pink=mix(pink,sand,close*.85); } // white sand and red coral, more of it in some places
+    pink*=mix(vec3(1.),vec3(1.02,.70,.80),smoothstep(70.,220.,far)); // the haze would wash it out
+    c=mix(pink*vec3(.62,.55,.56),pink,smoothstep(wash-.12,wash+.35,at.y));
+    float green=smoothstep(3.1,3.9,at.y+(fbm(at.xz*.22)-.5)*1.3); c=mix(c,mix(vec3(.13,.24,.05),vec3(.30,.38,.10),fbm(at.xz*.5)),green); }
+  float dif=smoothstep(-.35,1.,dot(n,l)); vec3 lit=c*(ambient*1.15+key*dif*1.0); if(vc.x>=0.) lit+=c*vec3(1.,.55,.20)*lamp*2.6*smoothstep(4.6,2.,at.y); else lit+=c*vec3(1.,.5,.2)*lamp*.05;
+  lit=lit/(1.+max(vec3(0.),lit-.72)*.62); vec3 k=pow(max(lit,0.),vec3(.4545)); o=vec4(mix(k,low,(1.-exp(-max(far-60.,0.)*haze*.62))),1.);
+#endif
+}`;
+export const TREE_V = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; layout(location=3) in float k; layout(location=4) in vec4 where_; layout(location=5) in vec2 own;
+uniform mat4 vp; uniform float t, wind, crown; out vec3 at, vn, vc; out float seed;
+#ifdef XRAY
+out vec3 side;
+#endif
+${NOISE}
+void main(){ float s=sin(own.x), q=cos(own.x), high=where_.w; vec3 v=p; if(crown>.5) v*=vec3(1.15,.80,1.15)*(.78+.42*noise(p.xy*2.6+own.y*31.)+.18*noise(p.zy*5.+own.y*17.)); else v*=vec3(1.,.9+own.y*.2,1.);
+  v=vec3(v.x*q-v.z*s,v.y,v.x*s+v.z*q); vn=vec3(n.x*q-n.z*s,n.y,n.x*s+n.z*q); float gust=sin(t*1.1+where_.x*.05+own.y*6.)*.5+.5*sin(t*2.7+own.y*40.); v+=vec3(-.6,0.,.75)*k*k*wind*(.05+.045*gust);
+  vec3 w=where_.xyz+v*high; at=w; vc=c*(.72+.56*own.y); seed=own.y;
+#ifdef XRAY
+  int e=gl_VertexID%3; side=vec3(e==0,e==1,e==2);
+#endif
+  gl_Position=vp*vec4(w,1.); }`;
+export const TREE_F = `#version 300 es
+precision highp float; in vec3 at, vn, vc; in float seed; out vec4 o; uniform vec3 ambient, key, through, from; uniform float lamp, t, crown, dive;
+#ifdef XRAY
+in vec3 side;
+#endif
+${NOISE}${AIR}
+void main(){ if(at.y<-dive) discard;
+#ifdef XRAY
+  vec3 w3=fwidth(side); float edge3=min(min(side.x/w3.x,side.y/w3.y),side.z/w3.z), wire=1.-smoothstep(.3,1.2,edge3); if(wire<.1) discard; o=vec4(vec3(.25,.95,.55)*wire*.8,1.);
+#else
+  vec3 n=normalize(vn), l=normalize(from), v=normalize(eye-at), c=vc; float far=length(at-eye);
+  if(crown>.5){ float leaf=noise(at.xy*1.7+seed*9.)*.6+noise(at.zy*3.9)*.4; n=normalize(n+vec3(leaf-.5,(leaf-.5)*.6,.3-leaf*.6)*1.1); c*=.55+.95*leaf; } else if(dot(n,v)<0.) n=-n;
+  float dif=smoothstep(-.4,1.,dot(n,l)), back=pow(clamp(dot(v,-l)*.5+.5,0.,1.),3.); vec3 lit=c*(ambient*mix(.75,1.2,n.y*.5+.5)+key*dif*.95+through*back*.35); lit+=c*vec3(1.,.5,.2)*lamp*.10*exp(-max(at.y-3.,0.)*.25);
+  lit=lit/(1.+max(vec3(0.),lit-.72)*.62); vec3 k=pow(max(lit,0.),vec3(.4545)); o=vec4(mix(k,low,1.-exp(-max(far-60.,0.)*haze*.62)),1.);
+#endif
+}`;
