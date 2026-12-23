@@ -39,7 +39,7 @@ type Afloat = Ship & { cloth?: Cloth; sheet?: WebGLTexture };
 type Made = { p: WebGLProgram; shaders: WebGLShader[] };
 /** Everything slow, done before the scene is put together. */
 type Before = { gl: WebGL2RenderingContext; programs: Program[]; island: Island | null; sails: Map<number, Cloth> };
-type Island = { land: ReturnType<typeof buildLand> extends Parts<infer T> ? T : never; wood: ReturnType<typeof plant> extends Parts<infer T> ? T : never };
+type Island = { land: ReturnType<typeof buildLand> extends Parts<infer T> ? T : never; wood: ReturnType<typeof plant> extends Parts<infer T> ? T : never; leaves: HTMLCanvasElement };
 type Trio = Record<'sea' | 'rig' | 'sail' | 'land' | 'tree', Program>;
 /** What a trip needs besides the scene. Downloaded only when someone goes sailing. */
 export type Kit = { voyage: Voyage; ripples?: Ripples; spray: Spray };
@@ -146,7 +146,7 @@ export class Sea {
   /** Makes the scene without holding up the page: the card's programs are made side by side, and long sums are done in small parts. */
   static async open(canvas: HTMLCanvasElement, options: Options): Promise<Sea> {
     const gl = context(canvas, options.force), trio = starts(gl), more = extras(gl), share = canvas.clientWidth < 700 ? 0.7 : 1, tell = options.onProgress ?? (() => {});
-    const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)) } : null; tell(0.25);
+    const island = shots[options.shot].island ? { land: await gently(buildLand()), wood: await gently(plant(share)), leaves: await gently(drawLeaves(share < 1 ? 256 : 512)) } : null; tell(0.25);
     const sails = await hoist(shots[options.shot], canvas.clientWidth / canvas.clientHeight); tell(0.35);
     await made(gl, [...trio, ...more], (done) => tell(0.35 + 0.4 * done));
     // Reading a finished program still takes the browser a moment. One at a time, with a breath in between.
@@ -562,7 +562,7 @@ export class Sea {
     const sheet = () => { const s = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, s); this.filter(gl.LINEAR); return s; };
     const map = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, ...MAP, 0, gl.RED, gl.FLOAT, survey() as Float32Array<ArrayBuffer>);
     // Leaves keep their light and their edge apart, so no dark rim appears around them from far away.
-    const leaves = sheet(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, drawLeaves(small ? 256 : 512)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const leaves = sheet(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, before?.leaves ?? atOnce(drawLeaves(small ? 256 : 512))); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 5); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     // Deep water until the picture of the reef is here.
     const reef = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([60, 95, 100, 0]));

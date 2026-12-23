@@ -148,26 +148,27 @@ export const buildPalm = (fronds: number, parts: number) => shape((put) => {
 export const buildCard = () => shape((put) => card(put, [0, 0.5, 0], [0.5, 0, 0], [0, 0.5, 0], (p) => norm([p[0] * 1.6, p[1] - 0.25, 0.55]), [0, 1], 0.4, 0.8));
 
 /** The leaves, drawn once when the island is made: a twig with broad leaves, a palm frond, a whole tree and a whole palm. */
-export function drawLeaves(size = 512): HTMLCanvasElement {
-  const page = document.createElement('canvas'), c = page.getContext('2d')!, half = size / 2, next = random(3); page.width = page.height = size;
+export function* drawLeaves(size = 512): Parts<HTMLCanvasElement> {
+  // Drawn without the graphics card: hundreds of small pictures copied back and forth would hold up everything else it does.
+  const slow: CanvasRenderingContext2DSettings = { willReadFrequently: true }, page = document.createElement('canvas'), c = page.getContext('2d', slow)!, half = size / 2, next = random(3); page.width = page.height = size;
   const grey = (v: number, a = 1) => { const n = Math.round(clamp(v) * 255); return `rgba(${n},${n},${n},${a})`; };
   const leaf = (x: number, y: number, long: number, wide: number, turn: number, light: number) => {
     c.save(); c.translate(x, y); c.rotate(turn); const g = c.createLinearGradient(0, -wide, 0, wide); g.addColorStop(0, grey(light * 1.12)); g.addColorStop(0.49, grey(light)); g.addColorStop(0.51, grey(light * 0.78)); g.addColorStop(1, grey(light * 0.7));
     c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(long * 0.45, -wide, long, 0); c.quadraticCurveTo(long * 0.45, wide, 0, 0); c.fill(); c.restore();
   };
   // A twig: leaves from dark ones behind to light ones in front.
-  for (let i = 0; i < 150; i++) { const k = i / 150, t = next() * 6.2832, r = Math.sqrt(next()) * half * 0.37; leaf(half / 2 + Math.cos(t) * r, half / 2 + Math.sin(t) * r, half * (0.10 + next() * 0.055), half * 0.031, t + (next() - 0.5) * 2.2, 0.34 + k * 0.42 + next() * 0.14); }
+  for (let i = 0; i < 150; i++) { if (i % 30 === 0) yield; const k = i / 150, t = next() * 6.2832, r = Math.sqrt(next()) * half * 0.37; leaf(half / 2 + Math.cos(t) * r, half / 2 + Math.sin(t) * r, half * (0.10 + next() * 0.055), half * 0.031, t + (next() - 0.5) * 2.2, 0.34 + k * 0.42 + next() * 0.14); }
   // A frond: leaflets on both sides of a rib, with gaps where the wind tore them.
   const mid = half * 1.5; c.lineCap = 'round';
-  for (let i = 0; i < 40; i++) for (const w of [-1, 1]) { const k = i / 40, y = half * (0.985 - k * 0.95), long = half * 0.44 * Math.sin(Math.PI * clamp(0.10 + k * 0.86)) ** 0.55 * (0.88 + next() * 0.16); if (next() < 0.05) continue; c.strokeStyle = grey(0.44 + next() * 0.34 + k * 0.1); c.lineWidth = half * mix(0.0135, 0.0095, k); c.beginPath(); c.moveTo(mid, y); c.quadraticCurveTo(mid + w * long * 0.5, y - long * 0.30, mid + w * long, y - long * 0.24 - half * 0.02); c.stroke(); }
+  for (let i = 0; i < 40; i++) for (const w of [-1, 1]) { if (i % 10 === 0) yield; const k = i / 40, y = half * (0.985 - k * 0.95), long = half * 0.44 * Math.sin(Math.PI * clamp(0.10 + k * 0.86)) ** 0.55 * (0.88 + next() * 0.16); if (next() < 0.05) continue; c.strokeStyle = grey(0.44 + next() * 0.34 + k * 0.1); c.lineWidth = half * mix(0.0135, 0.0095, k); c.beginPath(); c.moveTo(mid, y); c.quadraticCurveTo(mid + w * long * 0.5, y - long * 0.30, mid + w * long, y - long * 0.24 - half * 0.02); c.stroke(); }
   c.strokeStyle = grey(0.86); c.lineWidth = half * 0.016; c.beginPath(); c.moveTo(mid, half * 0.99); c.lineTo(mid, half * 0.06); c.stroke();
   // Whole trees, made of the two drawings above.
-  const twig = document.createElement('canvas'), tc = twig.getContext('2d')!; twig.width = twig.height = half / 2;
+  const twig = document.createElement('canvas'), tc = twig.getContext('2d', slow)!; twig.width = twig.height = half / 2;
   const stamp = (x: number, y: number, r: number, light: number) => { tc.globalCompositeOperation = 'copy'; tc.drawImage(page, 0, 0, half, half, 0, 0, half / 2, half / 2); tc.globalCompositeOperation = 'source-atop'; tc.fillStyle = `rgba(0,0,0,${clamp(1 - light)})`; tc.fillRect(0, 0, half, half); c.save(); c.translate(x, y); c.rotate(next() * 6.28); c.drawImage(twig, -r, -r, r * 2, r * 2); c.restore(); };
   c.strokeStyle = grey(0.3); c.lineWidth = half * 0.03; c.beginPath(); c.moveTo(half / 2, half * 1.99); c.lineTo(half / 2, half * 1.6); c.stroke();
-  for (let i = 0; i < 90; i++) { const k = i / 90, t = next() * 6.2832, r = Math.sqrt(next()), x = Math.cos(t) * r, y = Math.sin(t) * r; stamp(half / 2 + x * half * 0.36, half * 1.43 + y * half * 0.31, half * (0.11 + next() * 0.05), clamp(0.42 + k * 0.32 - y * 0.26 + (next() - 0.5) * 0.18)); }
+  for (let i = 0; i < 90; i++) { if (i % 6 === 0) yield; const k = i / 90, t = next() * 6.2832, r = Math.sqrt(next()), x = Math.cos(t) * r, y = Math.sin(t) * r; stamp(half / 2 + x * half * 0.36, half * 1.43 + y * half * 0.31, half * (0.11 + next() * 0.05), clamp(0.42 + k * 0.32 - y * 0.26 + (next() - 0.5) * 0.18)); }
   c.strokeStyle = grey(0.55); c.lineWidth = half * 0.017; c.beginPath(); c.moveTo(half * 1.44, half * 1.99); c.quadraticCurveTo(half * 1.44, half * 1.6, half * 1.54, half * 1.26); c.stroke();
-  for (let f = 0; f < 17; f++) { const a = -Math.PI / 2 + ((f * 7) % 17 - 8) * 0.29; for (let i = 0; i < 26; i++) { const k = i / 26, x = half * 1.54 + Math.cos(a) * k * half * 0.40, y = half * 1.26 + Math.sin(a) * k * half * 0.26 + k * k * half * 0.20; c.strokeStyle = grey(0.42 + next() * 0.34 - (f % 3) * 0.06); c.lineWidth = half * 0.007; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * half * 0.03, y + half * 0.055 * Math.sin(Math.PI * clamp(k + 0.15))); c.stroke(); } }
+  for (let f = 0; f < 17; f++) { yield; const a = -Math.PI / 2 + ((f * 7) % 17 - 8) * 0.29; for (let i = 0; i < 26; i++) { const k = i / 26, x = half * 1.54 + Math.cos(a) * k * half * 0.40, y = half * 1.26 + Math.sin(a) * k * half * 0.26 + k * k * half * 0.20; c.strokeStyle = grey(0.42 + next() * 0.34 - (f % 3) * 0.06); c.lineWidth = half * 0.007; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * half * 0.03, y + half * 0.055 * Math.sin(Math.PI * clamp(k + 0.15))); c.stroke(); } }
   return page;
 }
 
