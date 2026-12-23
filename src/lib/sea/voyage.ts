@@ -18,10 +18,11 @@ export const seats: Seat[] = ['chase', 'deck', 'above'];
 export const WIND: V2 = [-0.64, 0.768];
 const across: V2 = [-0.768, -0.64];
 /** Where the three projects lie, and last the sandbar of the island. They stand across the wind, so every one can be reached from every other without much tacking. */
-export const places: V2[] = [[-49, -68], [-119, -78], [-141, -148], LANDING];
+export const places: V2[] = [[-49, -68], [-116, -104], [-150, -186], LANDING];
 export const ISLAND = 3;
-/** Close enough to look around. */
+/** Close enough to look around. An island can be seen from further off than a boat. */
 export const NEAR = 17;
+export const near = (place: number) => (place === ISLAND ? 40 : NEAR);
 
 export class Voyage {
   readonly me: Vessel;
@@ -86,7 +87,7 @@ export class Voyage {
     // Gusts: a little more and less wind, and a little from the side.
     const gust = Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.61 + 1) * 0.3 + Math.sin(t * 1.37 + 2) * 0.2, veer = 0.09 * Math.sin(t * 0.17 + 0.6);
     this.air = { to: [WIND[0] * Math.cos(veer) - WIND[1] * Math.sin(veer), WIND[0] * Math.sin(veer) + WIND[1] * Math.cos(veer)], speed: clamp((wind * 30) / 3.6, 3.4, 11) * (1 + 0.16 * gust) };
-    const { me } = this, slow = this.goal !== null && this.gap(this.goal) < NEAR + me.ahead * 2.2;
+    const { me } = this, slow = this.goal !== null && this.gap(this.goal) < near(this.goal) + me.ahead * 2.2;
 
     // Your boat. The rudder takes a moment to move, whoever holds it.
     const want = this.goal !== null && this.at === null ? this.pilot.steer(me, places[this.goal], this.air) : this.hands.rudder;
@@ -96,9 +97,9 @@ export class Voyage {
     this.push = sail(me, { rudder: this.rudder, sheet: lying ? 1 : this.hands.sheet }, lying ? { ...this.air, speed: this.air.speed * 0.3 } : this.air, dt);
     if (slow || lying) { const k = Math.exp(-dt * (this.at !== null ? 1.3 : 0.5)); me.ahead *= k; }
     this.log += Math.hypot(me.x - before[0], me.z - before[1]);
-    const reached = places.findIndex((_, i) => this.gap(i) < NEAR);
+    const reached = places.findIndex((_, i) => this.gap(i) < near(i));
     if (reached >= 0 && (this.goal === reached || this.goal === null) && this.at !== reached) { this.at = reached; this.seen.add(reached); if (this.goal === reached) this.goal = null; }
-    if (this.at !== null && this.gap(this.at) > NEAR * 1.7) this.at = null;
+    if (this.at !== null && this.gap(this.at) > near(this.at) * 1.5 + 4) this.at = null;
 
     // The boats that keep you company have a place beside you. They wait for you, and hurry when they are late.
     for (const c of this.crew) {

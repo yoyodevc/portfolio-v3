@@ -9,7 +9,7 @@ import { buildRig, linear, paints, SAIL, SAIL_SPAN, type Boat } from './boats.ts
 import { Cloth, COLS, ROWS } from './cloth.ts';
 import { add, bow, clamp, cross, dot, lookAt, mix, model, multiply, norm, perspective, point, random, scale, starboard, sub, unmodel, type Mat, type V2, type V3 } from './math.ts';
 import { FOV, HORIZON, shots, TAN, type Shot, type ShotName } from './shots.ts';
-import { AREA, inland, buildCrown, buildLand, buildPalm, depths, MAP, plant } from './island.ts';
+import { AREA, BLOCK, buildCard, buildLand, buildPalm, buildTree, drawLeaves, EACH, inland, MAP, plant, survey, TREE, type Grove } from './island.ts';
 import type { Hull, Ripples } from './ripples.ts';
 import * as code from './shaders.ts';
 import { manilaHour, moonPhase, skyAt, type Sky } from './sky.ts';
@@ -53,7 +53,7 @@ export class Sea {
   private grids: { vao: WebGLVertexArrayObject; count: number }[];
   private lights = { vao: null as WebGLVertexArrayObject | null, buffer: null as WebGLBuffer | null, count: 0 };
   private empty: WebGLVertexArrayObject;
-  private isle: { land: Mesh; palms: Mesh & { many: number }; crowns: Mesh & { many: number }; depths: WebGLTexture } | null = null;
+  private isle: { land: Mesh; trees: Mesh[][]; each: WebGLBuffer; groves: Grove[]; survey: WebGLTexture; reef: WebGLTexture; leaves: WebGLTexture } | null = null;
   private mirror = { fbo: null as WebGLFramebuffer | null, colour: null as WebGLTexture | null, depth: null as WebGLRenderbuffer | null, w: 0, h: 0 };
   private name: { texture: WebGLTexture; corners: Float32Array } | null = null;
   private shot: Shot;
@@ -334,7 +334,7 @@ export class Sea {
     const m = this.mirror; m.w = Math.max(2, canvas.width >> 1); m.h = Math.max(2, canvas.height >> 1);
     m.fbo ??= gl.createFramebuffer(); m.colour ??= gl.createTexture(); m.depth ??= gl.createRenderbuffer();
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.colour); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); this.filter(gl.LINEAR);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, m.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, m.w, m.h);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, m.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, m.w, m.h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, m.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, m.colour, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, m.depth); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -384,7 +384,7 @@ export class Sea {
     this.eye = trip ? trip.eye : add(add(cam.eye, scale(r0, this.look[0] * 0.34 * sway)), [0, (this.look[1] * 0.10 + 0.018 * Math.sin(t * 0.8) * still) * sway, 0]);
     const view = { eye: this.eye, target: trip ? trip.target : add(cam.target, scale(r0, -this.look[0] * 0.10)) };
     this.basis = this.axes(view);
-    this.vp = multiply(perspective(trip?.fov ? trip.fov * TURN : FOV * TURN, this.aspect, 0.4, 900), lookAt(view.eye, view.target));
+    this.vp = multiply(perspective(trip?.fov ? trip.fov * TURN : FOV * TURN, this.aspect, 0.4, 2800), lookAt(view.eye, view.target));
 
     for (const b of [...this.near, ...this.far]) {
       if (kit) { b.m = model([b.at[0], b.y ?? 0, b.at[1]], b.size, b.yaw, b.roll ?? 0, b.pitch ?? 0); continue; }
@@ -439,7 +439,7 @@ export class Sea {
     if (kit) {
       const { ripples } = kit; gl.uniform1f(u.swell, kit.voyage.swell); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, ripples?.texture ?? null); gl.uniform1i(u.ripples, 3); gl.uniform3f(u.pool, ...(ripples?.centre ?? [1e5, 1e5]) as [number, number], 84);
     }
-    gl.uniform1f(u.ashore, this.shot.island && this.isle ? 1 : 0); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.isle?.depths ?? null); gl.uniform1i(u.depths, 5); gl.uniform4f(u.isle, ...AREA);
+    gl.uniform1f(u.ashore, this.shot.island && this.isle ? 1 : 0); gl.uniform1i(u.survey, 5); gl.uniform1i(u.reef, 6); this.maps(u);
     gl.uniform1i(u.hullCount, this.near.length); gl.uniform4fv(u.hulls, this.near.flatMap((b) => [b.at[0], b.at[1], b.size, 0])); gl.uniform2fv(u.turns, this.near.flatMap((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]));
     gl.uniform4fv(u.rings, Array.from({ length: 6 }, (_, i) => this.rings[i]).flatMap((q) => (q ? [q.x, q.z, q.age, q.force] : [0, 0, 0, 0])));
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.count(1);
@@ -447,26 +447,49 @@ export class Sea {
   }
   private count(triangles: number) { this.stats.calls++; this.stats.triangles += triangles; }
 
-  /** Makes the island: ground, palms, tree tops, and a picture of how deep the water around it is. */
+  /** Makes the island: ground, trees, leaves, and maps for the water around it. */
   private settleIsland() {
     if (this.isle) return;
-    const { gl } = this, { palms, crowns } = plant(this.canvas.clientWidth < 700 ? 0.6 : 1), land = buildLand(), vao = this.mesh(land);
+    const { gl } = this, small = this.canvas.clientWidth < 700, ground = buildLand(), { each, groves } = plant(small ? 0.7 : 1), land = this.mesh(ground.at);
     for (const i of [0, 1, 2]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); }
-    const trees = (shape: Float32Array, each: Float32Array) => {
-      const vao = this.mesh(shape); for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 1, 36]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); }
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, each as Float32Array<ArrayBuffer>, gl.STATIC_DRAW);
-      for (const [i, n, at] of [[4, 4, 0], [5, 2, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 24, at); gl.vertexAttribDivisor(i, 1); }
-      return { vao, count: shape.length / 10, many: each.length / 6 };
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ground.order as Uint32Array<ArrayBuffer>, gl.STATIC_DRAW);
+    const shape = (data: Float32Array): Mesh => {
+      const vao = this.mesh(data), size = TREE * 4; for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 3, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, size, at); }
+      for (const i of [4, 5]) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
+      return { vao, count: data.length / TREE };
     };
-    const texture = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, ...MAP, 0, gl.RED, gl.UNSIGNED_BYTE, depths()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); this.filter(gl.LINEAR);
-    this.isle = { land: { vao, count: land.length / 9 }, palms: trees(buildPalm(), palms), crowns: trees(buildCrown(), crowns), depths: texture };
+    const flat = shape(buildCard()), bush = shape(buildTree(9, 3, 9)), trees = [[bush, bush, flat], [shape(buildTree(4, 7)), shape(buildTree(4, 3)), flat], [shape(buildPalm(22, 6)), shape(buildPalm(15, 3)), flat]];
+    const list = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.bufferData(gl.ARRAY_BUFFER, each as Float32Array<ArrayBuffer>, gl.STATIC_DRAW); gl.bindVertexArray(null);
+    const sheet = () => { const s = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, s); this.filter(gl.LINEAR); return s; };
+    const map = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, ...MAP, 0, gl.RED, gl.FLOAT, survey() as Float32Array<ArrayBuffer>);
+    // Leaves keep their light and their edge apart, so no dark rim appears around them from far away.
+    const leaves = sheet(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, drawLeaves(small ? 256 : 512)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 5); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    // Deep water until the picture of the reef is here.
+    const reef = sheet(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([60, 95, 100, 0]));
+    const picture = new Image(); picture.onload = () => { if (gl.isContextLost()) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, reef); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture); this.nudge(); }; picture.src = '/sea/reef.webp';
+    this.isle = { land: { vao: land, count: ground.order.length }, trees, each: list, groves, survey: map, reef, leaves };
   }
-  private island({ land, tree }: Trio, light: (u: Program['u']) => void) {
+  /** Hands a program the maps of the island. */
+  private maps(u: Program['u']) {
     const { gl, isle } = this; if (!isle) return;
-    gl.useProgram(land.p); light(land.u); gl.bindVertexArray(isle.land.vao); gl.drawArrays(gl.TRIANGLES, 0, isle.land.count); this.count(isle.land.count / 3);
-    gl.useProgram(tree.p); light(tree.u); gl.uniform1f(tree.u.wind, this.wind);
-    for (const [k, m] of [isle.crowns, isle.palms].entries()) { gl.uniform1f(tree.u.crown, 1 - k); gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.count, m.many); this.count((m.count * m.many) / 3); }
+    for (const [n, i] of [['survey', 5], ['reef', 6], ['leaves', 7]] as const) if (u[n]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, isle[n]); gl.uniform1i(u[n], i); }
+    if (u.isle) gl.uniform4f(u.isle, AREA[0], AREA[1], MAP[0] * 8, MAP[1] * 8);
+  }
+  /** Trees close by are drawn leaf by leaf, those further off with fewer cards, and the far shore with one card each. */
+  private island({ land, tree }: Trio, light: (u: Program['u']) => void, less: number) {
+    const { gl, isle, eye } = this; if (!isle) return;
+    gl.useProgram(land.p); light(land.u); this.maps(land.u); gl.bindVertexArray(isle.land.vao); gl.drawElements(gl.TRIANGLES, isle.land.count, gl.UNSIGNED_INT, 0); this.count(isle.land.count / 3);
+    gl.useProgram(tree.p); light(tree.u); this.maps(tree.u); gl.uniform1f(tree.u.wind, this.wind); gl.bindBuffer(gl.ARRAY_BUFFER, isle.each); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    const [right, , fwd] = this.basis, wide = this.tan * this.aspect, slope = Math.hypot(1, wide), size = EACH * 4;
+    for (const g of isle.groves) {
+      const x = g.mid[0] - eye[0], z = g.mid[1] - eye[2], far = Math.hypot(x, z), ahead = x * fwd[0] + z * fwd[2], aside = Math.abs(x * right[0] + z * right[2]);
+      if (aside - ahead * wide > BLOCK * 0.75 * slope || ahead < -BLOCK) continue; // not in the picture
+      const fine = far < 150 / less ? 0 : far < 430 / less ? 1 : 2, m = isle.trees[g.kind][fine];
+      gl.uniform1f(tree.u.flat_, fine === 2 ? 1 : 0); gl.bindVertexArray(m.vao); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, size, g.first * size); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, size, g.first * size + 16);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, m.count, g.many); this.count((m.count * g.many) / 3);
+    }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
 
   private get haze() { return mix(0.0026, 0.0010, this.progress) * (1 + this.cover * 0.5); }
@@ -475,10 +498,10 @@ export class Sea {
   private things(set: Trio, vp: Mat, eye: V3, dive: number) {
     const { gl, sky, time: t } = this, { name } = this.more, { rig, sail } = set, xray = rig === this.xray?.rig;
     const light = (u: Program['u']) => {
-      gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.low, sky.low); gl.uniform1f(u.haze, this.haze); gl.uniform1f(u.t, t); gl.uniform1f(u.lamp, sky.lamp); gl.uniform1f(u.dive, dive);
+      gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.low, sky.low); gl.uniform1f(u.haze, this.haze); gl.uniform1f(u.t, t); gl.uniform1f(u.lamp, sky.lamp); gl.uniform1f(u.dive, dive); if (u.stars) gl.uniform1f(u.stars, sky.stars);
       for (const n of ['ambient', 'key', 'through', 'from'] as const) if (u[n]) gl.uniform3fv(u[n], sky[n]);
     };
-    if (this.shot.island) this.island(set, light);
+    if (this.shot.island) this.island(set, light, (dive || eye[1] > 0 ? 1 : 2.2) * (this.canvas.clientWidth < 700 ? 1.6 : 1));
     if (this.name && this.progress < 0.7) {
       const { p, u } = name; gl.useProgram(p); gl.bindVertexArray(this.grids[1].vao); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.name.texture); gl.uniform1i(u.letters, 0); gl.uniformMatrix4fv(u.vp, false, vp); gl.uniform3fv(u.corner, this.name.corners);

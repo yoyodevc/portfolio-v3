@@ -49,11 +49,13 @@ export const FLEET = 30;
 function fleet(aspect: number): Boat[] {
   const next = random(12), out: Boat[] = [], wide = !tall(aspect), fwd = [OVER.target[0] - OVER.eye[0], OVER.target[1] - OVER.eye[1], OVER.target[2] - OVER.eye[2]];
   const len = Math.hypot(...fwd), f = fwd.map((v) => v / len), flat = Math.hypot(f[0], f[2]), r = [-f[2] / flat, 0, f[0] / flat], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  for (let tries = 0; out.length < FLEET && tries < 4000; tries++) {
-    const x = wide ? mix(-0.05, 1.02, next()) : mix(-0.95, 0.95, next()), y = wide ? mix(-0.80, HORIZON - 0.05, next() ** 0.7) : mix(-0.12, HORIZON - 0.05, next() ** 0.8);
+  // Where there is little water between the camera and the island they may lie a little closer together.
+  for (let tries = 0; out.length < FLEET && tries < 9000; tries++) {
+    const close = tries < 3000 ? 1 : tries < 6000 ? 0.8 : 0.66;
+    const x = wide ? mix(-0.05, 1.02, next()) : mix(-0.95, 0.95, next()), y = wide ? mix(-0.80, HORIZON - 0.05, next() ** 0.7) : mix(-0.20, HORIZON - 0.05, next() ** 0.8);
     const d = [0, 1, 2].map((i) => f[i] + r[i] * x * aspect * TAN + u[i] * y * TAN), k = OVER.eye[1] / -d[1], at: [number, number] = [OVER.eye[0] + d[0] * k, OVER.eye[2] + d[2] * k];
     // Keep room between them, both on the water and on screen.
-    if (d[1] >= 0 || k > 420 || inland(...at) > -22 || out.some((b) => Math.hypot(b.at[0] - at[0], (b.at[1] - at[1]) * 0.8) < 7.5 + k * 0.012)) continue;
+    if (d[1] >= 0 || k > 420 || inland(...at) > -22 || out.some((b) => Math.hypot(b.at[0] - at[0], (b.at[1] - at[1]) * 0.8) < (7.5 + k * 0.012) * close)) continue;
     const set = bolts[Math.floor(next() * bolts.length)], from = Math.floor(next() * set.length), base = patterns[Math.floor(next() * patterns.length)];
     out.push({ ...base, stripes: next() < 0.45 ? base.stripes : Array.from({ length: 7 }, (_, i) => [set[(i + from) % set.length], 0.6 + next() * 0.8]), trim: trims[Math.floor(next() * trims.length)], at, size: 3.1 + next() * 0.6, yaw: 0.28 + (next() - 0.5) * 0.35, seed: next() });
   }
