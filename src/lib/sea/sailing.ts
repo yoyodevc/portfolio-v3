@@ -3,6 +3,7 @@
 //
 // Metres, seconds and newtons. A boat points along (-cos yaw, sin yaw) on the water, so a larger yaw
 // turns it to port. Its own axes are "ahead" and "side", with side pointing to starboard.
+import type { Parts } from './parts.ts';
 import { bow, clamp, starboard, type V2 } from './math.ts';
 
 /** Which way the wind blows (a unit vector on the water) and how fast. */
@@ -104,13 +105,14 @@ export class Pilot {
 }
 
 /** The best speed at each angle from the wind, in steps of 5 degrees: what sailors call a polar. */
-export function polar(speed: number): number[] {
-  const air: Air = { to: [0, 1], speed }, into = heading(0, -1);
-  return Array.from({ length: 37 }, (_, i) => {
+export function* polar(speed: number): Parts<number[]> {
+  const air: Air = { to: [0, 1], speed }, into = heading(0, -1), all: number[] = [];
+  for (let i = 0; i < 37; i++, yield) {
     const v: Vessel = { x: 0, z: 0, yaw: into + (i * Math.PI) / 36, ahead: speed * 0.5, slip: 0, turn: 0, boom: 0 }, yaw = v.yaw;
-    for (let k = 0; k < 420; k++) { sail(v, { rudder: 0 }, air, 1 / 12); v.yaw = yaw; v.turn = 0; }
-    return Math.max(v.ahead, 0);
-  });
+    for (let k = 0, was = -1; k < 420 && Math.abs(v.ahead - was) > 1e-5; k++) { was = v.ahead; sail(v, { rudder: 0 }, air, 1 / 12); v.yaw = yaw; v.turn = 0; }
+    all.push(Math.max(v.ahead, 0));
+  }
+  return all;
 }
 /** The name of the way a boat is sailing, for an angle from the wind. */
 export function point(angle: number) {

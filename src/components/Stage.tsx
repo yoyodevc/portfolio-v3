@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as Press } from 'react';
 import { createPortal } from 'react-dom';
 import { projects, setOut } from '../lib/sea/kit.ts';
 import { add, bow, clamp, point as place, scale, starboard, type V3 } from '../lib/sea/math.ts';
+import { gently } from '../lib/sea/parts.ts';
 import { heading, KNOT, point as wayOf, polar, wrap } from '../lib/sea/sailing.ts';
 import type { Sea } from '../lib/sea/scene.ts';
 import { ISLAND, places, seats, type Seat, type Voyage } from '../lib/sea/voyage.ts';
@@ -35,7 +36,7 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
   const held = useRef(new Set<string>()), drag = useRef<{ x: number; id: number } | null>(null), leave = useRef(onLeave); leave.current = onLeave;
 
   useEffect(() => {
-    let gone = false, voyage: Voyage | null = null, fastest = 1, wind = 0, sheet = 0.5;
+    let gone = false, voyage: Voyage | null = null, fastest = 1, wind = 0, busy = false, sheet = 0.5;
     const html = document.documentElement, back = document.activeElement as HTMLElement | null, off = new AbortController();
     const rest = document.querySelectorAll<HTMLElement>('#root > *'); rest.forEach((el) => { el.inert = true; });
     html.dataset.stage = ''; scrollTo({ top: 0, behavior: 'instant' }); root.current?.focus({ preventScroll: true });
@@ -50,7 +51,8 @@ export default function Stage({ sea, inside, onLeave }: { sea: Sea; inside: bool
 
       const knots = me.ahead / KNOT, to = v.air.to, f = bow(me.yaw), s = starboard(me.yaw), windward = Math.atan2(-(to[0] * s[0] + to[1] * s[1]), -(to[0] * f[0] + to[1] * f[1]));
       speed.current!.textContent = Math.max(knots, 0).toFixed(1); way.current!.textContent = v.at !== null ? 'Sails eased' : wayOf(windward);
-      if (Math.abs(v.air.speed - wind) > 0.35) { wind = v.air.speed; const p = polar(wind); fastest = Math.max(...p); curve.current!.setAttribute('d', shape(p, fastest)); }
+      // The wind changed: work the dial out again, a little at a time.
+      if (!busy && Math.abs(v.air.speed - wind) > 0.35) { busy = true; wind = v.air.speed; void gently(polar(wind), 2).then((p) => { busy = false; if (gone) return; fastest = Math.max(...p); curve.current?.setAttribute('d', shape(p, fastest)); }); }
       rose.current!.setAttribute('transform', `rotate(${deg(windward).toFixed(1)})`);
       const r = Math.min(Math.max(me.ahead, 0) / fastest, 1.1) * 62; dot.current!.setAttribute('cy', (-r).toFixed(1));
       if (from.current !== null) { north.current!.style.display = ''; north.current!.setAttribute('transform', `rotate(${(deg(windward) - from.current).toFixed(1)})`); }

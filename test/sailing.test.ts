@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bow } from '../src/lib/sea/math.ts';
+import { atOnce } from '../src/lib/sea/parts.ts';
 import { CLOSE, heading, Pilot, polar, press, sail, wrap, type Air, type Vessel } from '../src/lib/sea/sailing.ts';
 import { DRIFT, height, LONG, numbers, WAVES } from '../src/lib/sea/waves.ts';
 
@@ -8,13 +9,13 @@ const boat = (yaw = 0): Vessel => ({ x: 0, z: 0, yaw, ahead: 0, slip: 0, turn: 0
 const near = (a: number, b: number, by: number, what?: string) => assert.ok(Math.abs(a - b) < by, `${what ?? ''} ${a} should be within ${by} of ${b}`);
 
 test('a boat can not sail straight into the wind', () => {
-  const p = polar(5);
+  const p = atOnce(polar(5));
   assert.equal(p[0], 0);
   assert.ok(p[3] < 0.5, `at 15 degrees it makes ${p[3]} m/s`);
 });
 
 test('it is fastest across the wind, and slower running before it', () => {
-  const p = polar(5), best = p.indexOf(Math.max(...p)) * 5;
+  const p = atOnce(polar(5)), best = p.indexOf(Math.max(...p)) * 5;
   assert.ok(best >= 70 && best <= 130, `fastest at ${best} degrees`);
   assert.ok(p[36] < p[18] * 0.8, `running ${p[36]}, reaching ${p[18]}`);
   assert.ok(p[18] > 3.5 && p[18] < 8, `reaching at ${p[18]} m/s in 5 m/s of wind`);
