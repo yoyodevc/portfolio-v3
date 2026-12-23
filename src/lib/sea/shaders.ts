@@ -114,7 +114,7 @@ void main(){
     float b=l.x-.55; if(b>0.){ float arm=abs(abs(l.y)-(.10+b*.20)); foam+=smoothstep(.05+b*.05,.0,arm)*exp(-b*.75)*smoothstep(.40,.62,n)*.8; foam+=smoothstep(.12+b*.10,0.,abs(l.y))*exp(-b*.9)*smoothstep(.50,.68,n)*.5; }
 #endif
   }
-  vec3 n=normalize(vec3(-g.x,1.,-g.y)), r=reflect(d,n); r.y=abs(r.y);
+  vec3 n=normalize(vec3(-g.x,1.,-g.y)), r=reflect(d,normalize(mix(n,vec3(0.,1.,0.),.45*smoothstep(30.,140.,far)))); r.y=abs(r.y);
   float fres=.02+.98*pow(1.-clamp(dot(n,-d),0.,1.),5.);
   vec3 base=mix(near,deep,smoothstep(.0,.30,fall)); base*=.86+wv.x*.42; base+=near*pow(clamp(wv.x*1.25,0.,1.),3.)*.20*(1.-stars*.6);
   // Around the island the satellite saw how the water changes colour over sand and reef. Close to the beach the bottom shines through, and small waves run up it.
@@ -131,7 +131,8 @@ void main(){
 #ifdef SAILING
   vec2 soft=vec2(2.4,5.)/size*mix(1.,.2,smoothstep(6.,60.,far))*(size.y/900.), cross_=vec2(-soft.x,soft.y); im=im*.2+.2*(texture(mirror,clamp(uv+soft,.001,.999))+texture(mirror,clamp(uv-soft,.001,.999))+texture(mirror,clamp(uv+cross_,.001,.999))+texture(mirror,clamp(uv-cross_,.001,.999))); // rough water, softer picture
 #endif
- 
+  // Far off, a pixel holds many small waves that each mirror another height, so spread the picture up and down.
+  if(far>18.){ float w=smoothstep(18.,75.,far); vec2 v=vec2(.0012,.0085)*w; vec4 all_=im; for(int i=1;i<=3;i++){ all_+=textureLod(mirror,clamp(uv+v*float(i),.001,.999),0.)+textureLod(mirror,clamp(uv-v*float(i),.001,.999),0.); } im=all_/7.; }
   float keep=mix(.90,.60,smoothstep(.02,.22,fall))*(1.-calm*smoothstep(.03,.16,fall)); c=mix(c,im.rgb/max(im.a,.01)*vec3(.90,.94,1.),im.a*keep);
   // the sun or the moon on the water
   vec2 rh=normalize(r.xz), sh=normalize(sun.xz); float side=rh.x*sh.y-rh.y*sh.x, rise=r.y-sun.y; float spark=exp(-side*side*mix(150.,900.,smoothstep(3.,60.,far))-rise*rise*mix(60.,16.,smoothstep(3.,40.,far)))*step(0.,dot(rh,sh)); spark=spark*smoothstep(.15,.75,wv.x*.55+.5*noise(P.xz*vec2(1.4,2.6)+vec2(-t*.9,t*.4)))*1.25+pow(max(dot(r,sun),0.),40.)*.10;
