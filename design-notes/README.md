@@ -37,7 +37,9 @@
 - The splash is shown on the first look at the home page and when it is loaded again from the top. Skip, any key or a scroll opens the page at once, and after 9 seconds it opens by itself. It is left out with reduced motion, for links to a part of the page, and where WebGL is missing. If the script never arrives, the stylesheet opens the page.
 - Shader programs are made side by side, and long sums stop every few milliseconds, so the page can be scrolled while the scene gets ready.
 - Clouds are far too slow to work out for each pixel of each frame. A strip of the sky is done in each frame, and the last two finished skies are shown, moved along by the wind.
-- It watches its own frame rate. If it is slow it draws fewer pixels, then only draws on scroll, then goes back to the still picture. A phone that saves power only gets 30 frames a second, and that is not taken for slowness.
+- It watches its own frame rate (`src/lib/sea/pace.ts`). If it is slow it draws fewer pixels, then every other frame so the motion stays even, and only then goes back to the still picture. If it has time to spare it draws more. While the splash covers the sea it times a few frames, so a slow phone starts at the right setting.
+- A phone that saves power only gets 30 frames a second. An iPhone was taken for a slow phone that way and drew the sea 328 pixels wide on a screen of 1320. So before giving up any sharpness it now stops drawing for a moment and listens to the beat of the screen itself. `test/pace.test.ts` plays this through for made-up phones. It is no replacement for a real cheap phone, and I haven't had one to test on.
+- Only what is in the picture gets drawn. On a phone that is about 170,000 triangles for each frame instead of 314,000, and 160 calls instead of 255.
 - With reduced motion on, nothing moves by itself. The scene is a still, it changes only when you scroll or use the slider, and the button to sail is left out.
 
 | What | File |

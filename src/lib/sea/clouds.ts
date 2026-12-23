@@ -75,7 +75,7 @@ export class Clouds {
   step(time: number, cover: number, sun: V3, around: boolean, all = false, slowly = false) {
     const { gl, small } = this, next = this.shots[2];
     // Hurry while there is nothing good to show yet. After that take it slowly: the wind moves the pictures anyway.
-    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : this.width(); this.strips = this.finished > 1 && this.shots[0].span === next.span ? (around ? 192 : small ? (slowly ? 288 : 192) : 112) : around || small ? 64 : 40; this.size(next, around ? (small ? 2048 : 3072) : small ? 1152 : 1536, small ? (around ? 384 : 704) : 512); }
+    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : this.width(); this.strips = this.finished > 1 && this.shots[0].span === next.span ? (around ? 192 : small ? (slowly ? 288 : 192) : 112) : around || small ? 64 : 40; this.size(next, around ? (small && slowly ? 2048 : 3072) : small ? 1152 : 1536, small && !around ? 704 : small && slowly ? 384 : 512); }
     const { strips } = this, { p, u } = this.program; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo); gl.viewport(0, 0, next.width, next.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
     gl.uniform1f(u.t, next.time); gl.uniform1f(u.cover, cover); gl.uniform1f(u.span, next.span); gl.uniform3fv(u.sun, sun); gl.uniform1i(u.steps, small ? 64 : 76);
     do {
@@ -97,6 +97,6 @@ export class Clouds {
     [a, b].forEach((s, i) => { gl.activeTexture(gl.TEXTURE8 + i); gl.bindTexture(gl.TEXTURE_2D, s.width ? s.texture : null); });
     gl.uniform1i(u.skyA, 8); gl.uniform1i(u.skyB, 9); gl.uniform4f(u.skies, time - a.time, time - b.time, a.span, b.span); gl.uniform1f(u.turnover, this.done); gl.uniform1f(u.clouds, this.shown);
     // Between two sizes of the picture lies a smoother one, without the grain that few steps through a cloud leave at its edges.
-    gl.uniform1f(u.soft, this.small ? 0.5 : 0);
+    gl.uniform1f(u.soft, this.small && b.span < 2 ? 0.5 : 0);
   }
 }

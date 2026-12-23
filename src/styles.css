@@ -396,7 +396,7 @@ figcaption b { color: var(--ink); }
 /* ---------- Now ---------- */
 .cover.now h1 { max-width: 5em; }
 .cover.now .say { font-weight: 560; }
-.cover.now .say::before { inset: -3rem -4rem -5rem -6rem; }
+.cover.now .say::before { inset: -3rem max(-4rem, -1 * var(--gutter)) -5rem -6rem; }
 .log { padding-block: clamp(1.5rem, 3vw, 3rem) clamp(4rem, 8vw, 7rem); }
 .log li { display: grid; gap: 0.5rem 3rem; padding-block: clamp(1.5rem, 3vw, 2.75rem); border-top: 1px solid var(--rule); }
 .log li:first-child { border: 0; }
