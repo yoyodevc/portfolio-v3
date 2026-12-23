@@ -54,8 +54,8 @@ export class Clouds {
   /** Grows from 0 when the first picture is finished. */
   shown = 0;
   private strip = 0;
-  private finished = 0;
   private strips = 40;
+  private finished = 0;
 
   constructor(private gl: WebGL2RenderingContext, private program: Program, private small: boolean) { this.shots = [0, 1, 2].map(() => this.blank()); }
   static readonly source = [CLOUD_V, CLOUD_F] as const;
@@ -72,9 +72,10 @@ export class Clouds {
 
   /** Works out the next strip, or with `all` a whole sky at once. Under sail it goes all the way around. */
   step(time: number, cover: number, sun: V3, around: boolean, all = false) {
-    const { gl, small, strips } = this, next = this.shots[2];
-    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : 1.75; this.size(next, around ? (small ? 2048 : 3072) : small ? 1024 : 1536, small ? 384 : 512); }
-    const { p, u } = this.program; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo); gl.viewport(0, 0, next.width, next.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
+    const { gl, small } = this, next = this.shots[2];
+    // Hurry while there is nothing good to show yet. After that take it slowly: the wind moves the pictures anyway.
+    if (this.strip === 0) { next.time = time; next.span = around ? 6.283185 : 1.75; this.strips = this.finished > 1 && this.shots[0].span === next.span ? (around ? 192 : 112) : around ? 64 : 40; this.size(next, around ? (small ? 2048 : 3072) : small ? 1024 : 1536, small ? 384 : 512); }
+    const { strips } = this, { p, u } = this.program; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo); gl.viewport(0, 0, next.width, next.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
     gl.uniform1f(u.t, next.time); gl.uniform1f(u.cover, cover); gl.uniform1f(u.span, next.span); gl.uniform3fv(u.sun, sun); gl.uniform1i(u.steps, small ? 48 : 76);
     do {
       const from = Math.round((this.strip * next.width) / strips), to = Math.round(((this.strip + 1) * next.width) / strips);

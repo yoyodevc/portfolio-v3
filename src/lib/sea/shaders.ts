@@ -32,7 +32,7 @@ vec4 cloud(sampler2D s, vec3 d, float since, float span, float lod){ vec2 q=d.xz
 vec4 cloudy(vec3 d, float lod){ return mix(cloud(skyA,d,skies.x,skies.z,lod),cloud(skyB,d,skies.y,skies.w,lod),turnover)*clouds; }
 // Sunlit white, shade in the colours of the sky around it, and a bright rim where the sun is behind.
 vec3 cover_(vec3 c, vec3 d, vec4 k){ float late=disc*(1.-stars); vec3 lit=mix(mix(mix(glow,vec3(1.),.45),mix(glow,low,.30),late*.8),low*.80+.02,.85*smoothstep(0.,.22,stars)), grey=vec3(dot(mix(low,high,.50),vec3(.3,.5,.2))), dark=mix(mix(mix(low,high,.56),grey*vec3(.97,1.,1.06),mix(.45,.20,late)),near,mix(.05,.24,late))*mix(1.0,.88,late); dark=mix(dark,grey*vec3(1.02,.84,1.06),.55*late);
-  float a=k.a, s=clamp(dot(d,sun),0.,1.), rim=disc*(.22*pow(s,14.)+.5*pow(s,90.))*a*(1.-a)*3.; vec3 e=dark*k.g+(lit-dark*.80)*k.r*1.12+low*k.b; return c*(1.-a)+min(e,vec3(a))+glow*rim*(1.-stars*.4); }
+  float a=k.a, s=clamp(dot(d,sun),0.,1.), rim=disc*(.22*pow(s,14.)+.5*pow(s,90.))*a*(1.-a)*1.9; vec3 e=dark*k.g+(lit-dark*.80)*k.r*1.12+low*k.b; return c*(1.-a)+min(e,vec3(a))+glow*rim*(1.-stars*.4); }
 vec3 sky(vec3 d, float full){
   float y=max(d.y,0.), k=1.-exp(-y*4.4); vec3 c=mix(low,high,pow(k,.86));
   float s=clamp(dot(d,sun),-1.,1.), a=acos(s); c=mix(c,glow,disc*(.60*exp(-a*a*26.)+.16*exp(-a*3.2))*(1.-stars*.62));
