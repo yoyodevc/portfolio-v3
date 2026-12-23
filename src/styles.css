@@ -143,6 +143,8 @@ main:focus { outline: none; }
 .role span { display: inline-block; }
 .role span::first-letter { text-transform: uppercase; }
 .say .btns { margin-top: 1.4rem; }
+/* On a wide screen the three buttons are one width: the widest of them. */
+@media (min-width: 48rem) { .say .btns { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; } }
 
 /* The clock, the wind and the sun */
 html:not(.js) .sky-card { display: none; }
