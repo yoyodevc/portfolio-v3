@@ -43,11 +43,13 @@ export class Pace {
   /** Something heavy is going on. Don't judge the next while. */
   spare(ms: number) { this.grace = Math.max(this.grace, ms); this.slow = this.good = 0; this.heard = null; }
 
-  /** Where to begin, from what one picture of the usual size took to draw. */
+  /** Where to begin, from what one picture of the usual size took to draw. False when there is no point in beginning. */
   begin(ms: number) {
+    if (ms * RUNGS[SOFTEST] ** 2 > 110) return false;
     const fits = (budget: number) => { for (let r = USUAL; r >= SOFTEST; r--) if (ms * RUNGS[r] ** 2 < budget * 0.8) return r; return -1; };
     let r = fits(Math.max(this.beat, 1000 / 60)); if (r < 0) { this.halve(); r = fits(this.beat * this.every); }
     this.rung = Math.max(r, SOFTEST); if (this.weak) this.falls = 1;
+    return true;
   }
 
   /** Leave this beat out? Then nothing else needs to happen in it. `gap` is the time since the last picture. */
@@ -60,11 +62,11 @@ export class Pace {
   next(gap: number, sailing = false): Step {
     if (this.heard) return this.listen(gap);
     this.since += gap;
-    if (this.grace > 0) { this.grace -= gap; return 'draw'; }
+    if (this.grace > 0 && gap < 250) { this.grace -= gap; return 'draw'; }
     if (gap > this.limit) { this.slow += gap > 120 ? 4 : gap > this.limit * 2 ? 2 : 1; this.good = 0; } else { this.slow = Math.max(0, this.slow - 1); this.good += gap; }
     if (this.slow >= 28) {
       this.slow = 0;
-      if (this.since > 20000) { this.heard = []; return 'wait'; }
+      if (this.since > 20000 && gap < 120) { this.heard = []; return 'wait'; }
       return this.fall(gap, sailing);
     }
     // Each time it went wrong, wait twice as long before trying again.
@@ -91,7 +93,7 @@ export class Pace {
   private halve() { this.every = Math.max(2, Math.round(1000 / 30 / this.beat)); this.judge(); }
 
   private fall(gap: number, sailing: boolean): Step {
-    if (gap > 120 && this.rung < USUAL && !sailing) return 'stop';
+    if (!sailing && (gap > 250 || (gap > 120 && this.rung < USUAL))) return 'stop';
     if (this.rung > (sailing ? 0 : SOFTEST)) { this.rung--; this.falls++; return 'draw'; }
     // As soft as it gets. Now fewer pictures, but evenly.
     if (this.every === 1 && this.beat < 25) { this.halve(); return 'draw'; }

@@ -80,7 +80,8 @@ test('a very slow phone keeps moving, softer', () => {
 });
 
 test('no graphics card to speak of: the still picture', () => {
-  assert.equal(run({ beat: 1000 / 60, cost: 600 }, 120).end, 'stop');
+  const r = run({ beat: 1000 / 60, cost: 400 }, 120); assert.equal(r.end, 'stop'); assert.ok(r.t < 5000, `${r.t}`);
+  assert.equal(new Pace(() => 1.25).begin(400), false); assert.equal(new Pace(() => 1.25).begin(150), true);
 });
 
 test('a bad start is forgotten', () => {

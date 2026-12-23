@@ -393,14 +393,14 @@ export class Sea {
     if (!this.complete) { for (let i = 0; i < 4 && !this.complete; i++) this.blow(); this.options.onProgress?.(this.complete ? 0.97 : 0.77 + 0.2 * this.clouds.done); return this.soon(); }
     // The card finishes a program when it first draws with it. One kind of thing for each picture keeps those stops short.
     this.only = this.drawn < 4 ? this.drawn : -1; this.draw(); this.only = -1; this.drawn++;
-    if (this.drawn < 7) this.soon(); else { this.pace.hear(this.heard, 0.25); this.try(); this.options.onProgress?.(1); }
+    if (this.drawn < 7) this.soon(); else { this.pace.hear(this.heard, 0.25); if (this.try()) this.options.onProgress?.(1); else this.stop(); }
   }
   /** Takes the time of a few pictures while nobody is looking, so that a slow phone doesn't have to stutter first to find out. */
   private try() {
-    if (this.options.force) return;
+    if (this.options.force) return true;
     const { gl } = this, take = (n: number) => { const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); wait(); const began = performance.now(); for (let i = 0; i < n; i++) this.draw(); wait(); return performance.now() - began; };
     // Asking takes time of its own, on some phones more than drawing. The difference between one and three doesn't have that in it.
-    const size = this.pace.size; this.pace.begin(Math.max(0, take(3) - take(1)) / 2); if (this.pace.size !== size) this.layout();
+    const size = this.pace.size, fit = this.pace.begin(Math.max(0, take(3) - take(1)) / 2); if (this.pace.size !== size) this.layout(); return fit;
   }
   /** Meanwhile, how often does the screen show a new picture? */
   private heard: number[] | null = null;

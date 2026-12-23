@@ -75,7 +75,7 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
       await document.fonts.ready;
       if (gone || !canvas.current) return;
       let view: Sea;
-      const stopped = () => { sea.current = null; root.removeAttribute('data-name'); root.style.removeProperty('--sky-ink'); setLive(false); };
+      const stopped = () => { sea.current = null; root.removeAttribute('data-name'); root.style.removeProperty('--sky-ink'); setLive(false); gate.tell({ failed: true }); };
       gate.tell({ progress: 0.15 });
       try { view = await Sea.open(canvas.current, { shot, hour: want.current.hour, still, force, covered: gate.covered, onProgress: (done) => gate.tell({ progress: 0.15 + 0.85 * done, ready: done >= 1 }), onStop: stopped }); } catch { gate.tell({ failed: true }); return; }
       if (gone) { view.dispose(); return; }
