@@ -71,7 +71,7 @@ Measured on a desktop with a GeForce GTX 1650 SUPER, Chrome, 1920 by 1080, on a 
 | Turning all the way around | 112 to 144, busy card |
 | From above | 144, busy card |
 
-- The live scene is there after 3.8 seconds on a first visit and 1.2 seconds on the next one. The longest pause while it gets ready is 0.4 and 0.13 seconds. Until then the still picture of the same hour is shown.
+- The page opens 4.2 seconds after a first visit begins and 1.4 seconds after the next one, and the last of the sail is gone 1.4 seconds later. The longest pause while everything gets ready is 0.13 seconds.
 - No errors in the console, on the page or under sail.
 
 And on the local build:
