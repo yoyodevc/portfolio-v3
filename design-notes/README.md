@@ -30,7 +30,7 @@
 ## How it is built
 
 - About 40 kB of code after compression for the sea, the boats, the clouds, the island and the cloth, plus 6 kB for the picture of the reef. Another 14 kB comes in when someone starts to sail. No 3D library and no 3D model files.
-- The page works without any of it. First a still picture for the hour, taken from the same code. The live scene loads after everything else and only starts with a real graphics card.
+- The page works without any of it. The first paint is a 28 pixel wide blur of the sea that sits in the HTML (under 450 characters per picture), then comes a still picture for the hour, taken from the same code. The live scene loads after everything else and only starts with a real graphics card. The page's own heading stays until the scene has faded in, so the name never dips.
 - Shader programs are made side by side, and long sums stop every few milliseconds, so the page can be scrolled while the scene gets ready.
 - Clouds are far too slow to work out for each pixel of each frame. A strip of the sky is done in each frame, and the last two finished skies are shown, moved along by the wind.
 - It watches its own frame rate. If it is slow it draws fewer pixels, then only draws on scroll, then goes back to the still picture.
@@ -73,7 +73,7 @@ Measured on a desktop with a GeForce GTX 1650 SUPER, Chrome, 1920 by 1080, on a 
 And on the local build:
 
 - `npm test`: 14 checks on the sailing. The crew reaches every project and the island from every other, in light and strong wind, no boat runs aground, and the boats read the same waves as the shader.
-- Lighthouse mobile, one run each: home and the DRRMO EAMS case study score 100 for performance, accessibility and SEO. Layout shift is 0. **This measures the still picture**, because Lighthouse runs without a graphics card.
+- Lighthouse mobile, one run each: home scores 100 and the DRRMO EAMS case study 99 for performance, and both score 100 for accessibility and SEO. Layout shift is 0. **This measures the still picture**, because Lighthouse runs without a graphics card.
 - Text over the sea was measured against the pixels behind it, clouds included, at 13 times of the day at 1440 and 9 at 390, with a half clouded and a fully clouded sky. All of it passes WCAG AA. For about four minutes a day, while the sky turns from light to dark and back, the name can dip to about 2.7 to 1 against the needed 3.
 - axe on every page, both themes, and on the sailing and engine views. One finding, the empty corner cell of the before and after table, which comes from the content.
 - No sideways scroll at 320, 360, 390, 768, 1024, 1280 and 1920.

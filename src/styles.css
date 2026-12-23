@@ -122,10 +122,10 @@ main:focus { outline: none; }
 :root:has(.case:not([data-project='personal-password'])) { --sky: #ffcf80; --sky-ink: #0a1d52 !important; }
 :root:has(.case[data-project='lot-selector']) { --sky: #93d9eb; }
 :root:has(.cover.now) { --sky: #f8bdb8; --sky-ink: #2a1147 !important; }
-.sea { position: fixed; z-index: 0; inset: 0 0 auto; height: 100vh; height: 100lvh; background: var(--sky) var(--wide) 50% 50% / cover no-repeat; }
+.sea { position: fixed; z-index: 0; inset: 0 0 auto; height: 100vh; height: 100lvh; background: var(--wide) 50% 50% / cover no-repeat, var(--sky) var(--wide-first, none) 50% 50% / cover no-repeat; }
 .sea canvas { width: 100%; height: 100%; opacity: 0; transition: opacity 900ms; }
 .sea[data-live] canvas { opacity: 1; }
-@media (max-aspect-ratio: 4/5) { .sea { background-image: var(--tall); } }
+@media (max-aspect-ratio: 4/5) { .sea { background-image: var(--tall), var(--tall-first, none); } }
 [data-holding] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 .page { position: relative; z-index: 2; background: var(--paper); transition: background-color 400ms; }
 .ribbon { height: 14px; background: var(--stripes); }
@@ -140,7 +140,7 @@ main:focus { outline: none; }
 .hero h1, .cover h1 { position: absolute; left: var(--gutter); top: clamp(5rem, 11.5svh, 7.5rem); margin-left: -0.04em; font-size: min(12.2vw, 17.2svh); line-height: 0.84; letter-spacing: -0.055em; color: var(--sky-ink); transition: color 500ms; pointer-events: none; }
 .hero h1 span { display: block; width: max-content; }
 /* From here on the name is part of the scene. */
-[data-name='live'] .hero h1 { color: transparent; transition: none; }
+[data-name='live'] .hero h1 { color: transparent; transition-duration: 250ms; }
 .say { position: absolute; left: var(--gutter); bottom: clamp(2.5rem, 7svh, 5.5rem); width: min(36rem, 44vw); color: #fff; }
 .say::before { content: ''; position: absolute; z-index: -1; inset: -6.5rem -9rem -7rem calc(var(--gutter) * -1 - 6rem); background: radial-gradient(closest-side, rgb(3 16 56 / 0.72), rgb(3 16 56 / 0.56) 50%, transparent); pointer-events: none; }
 .hero-line { font: 640 clamp(1.5rem, 2.35vw, 2.6rem)/1.1 var(--display); letter-spacing: -0.025em; text-wrap: balance; }

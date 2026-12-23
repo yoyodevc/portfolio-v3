@@ -123,13 +123,17 @@ export default function SeaView({ shot, over, end, heading, handle, onLive }: Pr
       const show = () => {
         if (gone || sea.current !== view) return;
         if (!view.complete) { requestAnimationFrame(show); return; }
-        shows = true; if (named) root.setAttribute('data-name', 'live'); setLive(true);
+        setLive(true);
+        // The page's own name stays until the scene has faded in, or it would dip out of sight for a moment.
+        const hand = () => { if (shows || gone || sea.current !== view) return; shows = true; if (named) root.setAttribute('data-name', 'live'); };
+        canvas.current?.addEventListener('transitionend', hand, { ...on, once: true }); addEventListener('scroll', hand, { ...on, once: true });
       };
       requestAnimationFrame(show);
       if (end) (window.requestIdleCallback ?? setTimeout)(() => { if (!gone) view.prepare(end.shot); });
     };
-    // Everything people read comes first: wait for the page to finish and go quiet.
-    const soon = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => void start());
+    // Everything people read comes first: wait for the page to finish, be on the screen (hence two frames) and go quiet.
+    const idle = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => void start());
+    const soon = () => requestAnimationFrame(() => requestAnimationFrame(idle));
     if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true, signal: off.signal });
     return () => { gone = true; off.abort(); sea.current?.dispose(); sea.current = null; root.removeAttribute('data-name'); };
   }, [shot, over, end?.shot, end?.over, heading]);
