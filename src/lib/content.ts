@@ -6,7 +6,7 @@ export const now = 'Now: DRRMO EAMS is live. Updated December 2026.';
 export const office = { project: 'drrmo-eams', heading: "Who it's for", text: 'An office of *30+ staff* responsible for a campus of *over 20,000 students*.' };
 export const award = {
   title: 'Best Capstone Award',
-  text: 'for Hatchify, a real-time egg incubator monitoring and alert system (mobile app and IoT hardware), done with WMSU-WESMAARDEC.',
+  text: "for Hatchify, the capstone for my bachelor's degree: a real-time egg incubator monitoring and alert system (mobile app and IoT hardware), done with WMSU-WESMAARDEC.",
 };
 
 // Smaller things. `live` and `shot` are optional: an entry with a shot shows it as a picture. Shots live in public/images/smaller/.
