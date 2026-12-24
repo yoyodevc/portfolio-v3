@@ -14,8 +14,12 @@ export function pillKind(href?: string): PillKind {
 const rank: Record<PillKind, number> = { live: 0, release: 1, code: 2, soon: 3 };
 export const byKind = <T extends { href?: string }>(links: T[]) => [...links].sort((a, b) => rank[pillKind(a.href)] - rank[pillKind(b.href)]);
 
-// Short labels for compact rows (home page). Case studies pass their own words instead, and so does a real site that is not a demo.
+// Short labels for compact rows (home page). Case studies pass their own words instead.
 export const shortLabel: Record<PillKind, string> = { live: 'Live demo', code: 'View on GitHub', release: 'Get the APK', soon: 'Demo coming soon' };
+
+// A project with both a real site and a demo keeps its own words everywhere, so the two buttons can be told apart.
+const own = ['Live site', 'Try the demo'];
+export const homeLabel = (label: string) => (own.includes(label) ? label : undefined);
 
 function UpRight() {
   return <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>;

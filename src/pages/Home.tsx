@@ -3,7 +3,7 @@ import Arrow from '../components/Arrow.tsx';
 import Cloth from '../components/Cloth.tsx';
 import HowIWork from '../components/HowIWork.tsx';
 import { Clock } from '../components/Layout.tsx';
-import PillLink, { byKind } from '../components/PillLink.tsx';
+import PillLink, { byKind, homeLabel } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import SeaView, { type SeaHandle } from '../components/SeaView.tsx';
 import SkyCard from '../components/SkyCard.tsx';
@@ -80,7 +80,7 @@ function Job({ w }: { w: Work }) {
         </dl>
         <p className="btns">
           <a className="btn primary" href={`/work/${w.id}`}><span>Read the case study</span> <Arrow /><span className="visually-hidden">: {w.title}</span></a>
-          {byKind(w.links ?? []).map((l) => <PillLink key={l.label} href={l.href} name={w.title} label={l.label === 'Live site' ? l.label : undefined} />)}
+          {byKind(w.links ?? []).map((l) => <PillLink key={l.label} href={l.href} name={w.title} label={homeLabel(l.label)} />)}
         </p>
       </div>
     </li>
