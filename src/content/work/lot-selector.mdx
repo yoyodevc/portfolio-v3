@@ -11,8 +11,8 @@ links:
   - label: Code
     href: https://github.com/yoyodevc/LotSelector
 screenshot:
-  src: /images/lot-selector/map-v2.jpg
-  caption: "The public site map at golden hour: rolling countryside, a sky that follows the time of day, and every lot coloured by status. Demo data for a made-up subdivision, Sunrise Hills."
+  src: /images/lot-selector/map-v3.jpg
+  caption: "The public site map at golden hour: a full city and a bay behind the lots, a sky that follows the time of day, and every lot coloured by status. Demo data for a made-up subdivision, Sunrise Hills."
 order: 3
 ---
 import Screenshot from '../../components/Screenshot.tsx';
@@ -28,23 +28,23 @@ A public 3D site where you can click a lot and the camera flies to it, and the a
 
 Staff use an admin panel to manage lots (including drawing a lot's shape on a map), GLB house models, inquiries, several subdivisions, users and an audit log. Staff and admin roles have different permissions: staff can edit lots, change status, manage models and handle inquiries, and only admins can delete lots and models, manage projects and users, and read the audit log.
 
-The demo data is one made-up subdivision, Sunrise Hills, with 28 lots along a curving avenue and a cul-de-sac, a park with a pond, and two house models.
+The demo data is one made-up subdivision, Sunrise Hills, with 28 lots along a curving avenue and a cul-de-sac, a park with a pond, and three house models.
 
 ### The 3D redesign
 
 In December I rebuilt the 3D view, because the first version was a plain green hill with nothing around it. Now:
 
-- **Countryside instead of a table.** Hills roll out to a ridge of mountains, the roads are cut into the hillside, and the lots sit on graded ground. The park keeps its lawn, paths and pond clear of the road.
+- **A full city instead of a plain hill.** Around the lots there are suburbs, a downtown, a bay with a bridge and boats, moving traffic and real mountains. The roads are cut into the hillside, and the lots sit on graded ground. The park keeps its lawn, paths and pond clear of the road.
 - **A sky that follows the sun.** The sun position is worked out for Manila, so the light changes through the day. A small panel jumps to Day, Golden hour or Night, and the Display menu has a slider for any hour in between.
 - **A night mode.** Windows light up on the houses, street lamps glow along the avenue and the moon lights the land. Each lot keeps a coloured outline so status still reads in the dark.
-- **Four camera views.** Overview, Plan (north up), Lot and Street, where you stand on the avenue and look along it.
+- **Four camera views.** Overview, Plan (north up), Lot and Street, where you stand on the avenue and look along it. The Tour button flies over the city and back.
 - **Display options.** You can turn lot labels, houses, trees and grass on or off, and pick Low, Medium or High detail. The page picks a starting level from the device and lowers it by itself if the map runs slowly.
 
-<Screenshot figure="Fig. 1" src="/images/lot-selector/night-v2.jpg" width={1920} height={1080} caption="The same site at night. The houses on sold and reserved lots have lit windows, lamps line the avenue and every lot keeps its status outline." />
+<Screenshot figure="Fig. 1" src="/images/lot-selector/night-v3.jpg" width={1920} height={1080} caption="The same site at night. The houses on sold and reserved lots have lit windows, lamps line the avenue and every lot keeps its status outline." />
 
-<Screenshot figure="Fig. 2" src="/images/lot-selector/house-v2.jpg" width={1920} height={1080} caption="A selected lot with a house placed on it. The camera flies to Lot A-01 and the address ends in ?lot=1. The side panel shows area, frontage, price, a monthly estimate and the house models for the lot, and the Cottage is already on the plot." />
+<Screenshot figure="Fig. 2" src="/images/lot-selector/house-v3.jpg" width={1920} height={1080} caption="A selected lot with a house placed on it. The camera flies to Lot A-01 and the address ends in ?lot=1. The side panel shows area, frontage, price, a monthly estimate and the house models for the lot, and the Cottage is already on the plot." />
 
-<Screenshot figure="Fig. 3" src="/images/lot-selector/reserve-v2.jpg" width={1920} height={1080} caption="The reservation form, filled with made-up details. A buyer picks Reserve this lot or Just ask a question and leaves a name, email, phone and message." />
+<Screenshot figure="Fig. 3" src="/images/lot-selector/reserve-v3.jpg" width={1920} height={1080} caption="The reservation form, filled with made-up details. A buyer picks Reserve this lot or Just ask a question and leaves a name, email, phone and message." />
 
 ## On a phone
 
@@ -52,7 +52,7 @@ The same page works on a phone. The filters collapse behind a button and the map
 
 If a phone cannot run the 3D scene, for example when WebGL is turned off or the graphics driver gives up, the page falls back to the list view with a clear message instead of a blank screen. I added that after the map went blank on an Android phone. Touch devices also get a lighter scene, with fewer grass blades and stars and a smaller shadow map.
 
-<Phones figure="Fig. 4" caption="A selected lot on a 390 by 640 phone screen: the sheet at its peek, with the house still visible on the lot, and the same sheet pulled open. The phone frame is added around the screenshots." shots={[{ src: "/images/lot-selector/phone-map-v2.png", alt: "Lot Selector on a phone with Lot A-01 selected, a small bottom sheet showing its status and price, and the lot with a house on it in view", width: 1080, height: 1740 }, { src: "/images/lot-selector/phone-lot-v2.png", alt: "Lot Selector on a phone with the Lot A-01 sheet pulled open, showing area, frontage, price and a Reserve this lot button", width: 1080, height: 1740 }]} />
+<Phones figure="Fig. 4" caption="A selected lot on a 390 by 640 phone screen: the sheet at its peek, with the house still visible on the lot, and the same sheet pulled open. The phone frame is added around the screenshots." shots={[{ src: "/images/lot-selector/phone-map-v3.png", alt: "Lot Selector on a phone with Lot A-01 selected, a small bottom sheet showing its status and price, and the lot with a house on it in view", width: 1080, height: 1740 }, { src: "/images/lot-selector/phone-lot-v3.png", alt: "Lot Selector on a phone with the Lot A-01 sheet pulled open, showing area, frontage, price and a Reserve this lot button", width: 1080, height: 1740 }]} />
 
 ## Production details I practiced
 
@@ -65,9 +65,10 @@ The live preview is a frontend-only demo, not the full stack. It is a separate b
 ## Limits
 
 - The lots, prices and house models are demo data for a made-up subdivision, so the project shows how the system works, not a real sales flow.
+- The city, bay and mountains around the lots are an illustration, not a real neighbourhood. The mountains contain modified Copernicus Sentinel data 2023; Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA, all rights reserved.
 - The live preview covers the public side. The server features (auth, uploads, rate limits) run only in the full version on `main`, which I run locally and have not deployed.
 - The schema has a `site_model_url` field for a custom site model, but the viewer does not use it yet. The terrain is generated in code.
 
 ## Status
 
-Finished, with the 3D redesign as the latest change. The repo has a main branch, and a static-demo branch used for the preview, which is where the redesign is today. I have not merged the redesign back into main yet.
+Finished, with the 3D redesign as the latest change. The repo has a main branch, and a static-demo branch used for the preview. The redesign is in both.

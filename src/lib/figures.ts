@@ -59,36 +59,36 @@ export const figures: Record<string, Figure> = {
     ],
   },
   '/images/personal-password/screens-dark.jpg': { width: 1764, height: 614, keys: [] },
-  '/images/lot-selector/map-v2.jpg': {
+  '/images/lot-selector/map-v3.jpg': {
     width: 1920, height: 1080,
     keys: [
-      { words: 'rolling countryside', box: [330, 90, 1420, 245] },
-      { words: 'a sky that follows the time of day', box: [1776, 122, 130, 121] },
-      { words: 'every lot coloured by status', box: [470, 335, 1400, 515] },
+      { words: 'a full city and a bay behind the lots', box: [780, 78, 1140, 440] },
+      { words: 'a sky that follows the time of day', box: [1728, 163, 173, 161] },
+      { words: 'every lot coloured by status', box: [555, 585, 1330, 375] },
     ],
   },
-  '/images/lot-selector/night-v2.jpg': {
+  '/images/lot-selector/night-v3.jpg': {
     width: 1920, height: 1080,
     keys: [
-      { words: 'lit windows', box: [1040, 625, 185, 125] },
-      { words: 'lamps line the avenue', box: [470, 500, 1400, 245] },
-      { words: 'every lot keeps its status outline', box: [1270, 690, 590, 160] },
+      { words: 'lit windows', box: [1105, 798, 130, 88] },
+      { words: 'lamps line the avenue', box: [560, 700, 1355, 175] },
+      { words: 'every lot keeps its status outline', box: [1322, 858, 565, 102] },
     ],
   },
-  '/images/lot-selector/house-v2.jpg': {
+  '/images/lot-selector/house-v3.jpg': {
     width: 1920, height: 1080,
     keys: [
-      { words: 'A selected lot with a house placed on it', box: [800, 480, 285, 175] },
-      { words: 'area, frontage, price', box: [1553, 205, 337, 136] },
-      { words: 'a monthly estimate', box: [1553, 418, 337, 48] },
-      { words: 'the house models for the lot', box: [1553, 518, 337, 224] },
+      { words: 'A selected lot with a house placed on it', box: [715, 430, 440, 380] },
+      { words: 'area, frontage, price', box: [1433, 272, 446, 175] },
+      { words: 'a monthly estimate', box: [1433, 552, 446, 62] },
+      { words: 'the house models for the lot', box: [1433, 720, 446, 258] },
     ],
   },
-  '/images/lot-selector/reserve-v2.jpg': {
+  '/images/lot-selector/reserve-v3.jpg': {
     width: 1920, height: 1080,
     keys: [
-      { words: 'Reserve this lot or Just ask a question', box: [1568, 396, 322, 32] },
-      { words: 'name, email, phone and message', box: [1568, 434, 322, 252] },
+      { words: 'Reserve this lot or Just ask a question', box: [1446, 340, 404, 38] },
+      { words: 'name, email, phone and message', box: [1446, 388, 420, 328] },
     ],
   },
 };
