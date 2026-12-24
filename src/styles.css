@@ -465,6 +465,11 @@ figcaption b { color: var(--ink); }
   .hero-line { font-size: 1.3rem; }
   .role { font-size: 0.95rem; margin-top: 0.4rem; }
   .say .btns { margin-top: 0.7rem; }
+  .cover .say { width: 52vw; }
+  .cover .hero-line { font-size: 1.15rem; }
+  .cover .btns:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; width: auto; }
+  .cover .say .btn { padding-inline: 0.6rem; font-size: 0.95rem; }
+  .cover .say::before { right: -5rem; mask-image: linear-gradient(90deg, #000 60%, transparent); }
   .btn { min-height: 2.75rem; padding-block: 0.4rem; }
   .sky-card { bottom: 1.25rem; }
 }
