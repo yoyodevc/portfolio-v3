@@ -241,7 +241,7 @@ figcaption b { color: var(--ink); }
 .said[data-on] { background-size: 100% 100%; color: var(--navy); }
 /* One stripe for each story, so the picture is the number. */
 .backlog { margin-top: clamp(2.25rem, 4vw, 4rem); }
-.stories { height: clamp(7rem, 15vw, 15rem); margin-inline: calc(var(--gutter) * -1); background: repeating-linear-gradient(90deg, #e3122d 0 1.887%, #ffc20e 0 3.774%, #fbfaf5 0 5.66%, #009a5b 0 7.547%, #fbfaf5 0 9.434%, #0b4fc4 0 11.32%, #ff6b1a 0 13.208%, #e3122d 0 15.094%); }
+.stories { height: clamp(7rem, 15vw, 15rem); margin-inline: calc(var(--gutter) * -1); background: repeating-linear-gradient(90deg, #e3122d 0 2.273%, #ffc20e 0 4.545%, #fbfaf5 0 6.818%, #009a5b 0 9.091%, #fbfaf5 0 11.364%, #0b4fc4 0 13.636%, #ff6b1a 0 15.909%, #e3122d 0 18.182%); }
 .backlog p { display: flex; align-items: baseline; gap: 1rem; margin-top: 1.25rem; font-size: 1.12rem; line-height: 1.4; color: var(--ink-2); }
 .backlog strong { font: 700 clamp(2.6rem, 6.4vw, 6.4rem)/0.9 var(--display); letter-spacing: -0.052em; color: var(--ink); }
 

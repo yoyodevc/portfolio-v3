@@ -9,8 +9,8 @@ stack: [Laravel 13, React 19, TypeScript, MySQL 8, Leaflet, Web Push, PWA]
 links:
   - label: Code
     href: https://github.com/yoyodevc/drrmo-eams
-  - label: "Live demo"
-    href: https://demo.zppsudrrmo.tech/
+  - label: "Live site"
+    href: https://zppsudrrmo.tech/
 screenshot:
   src: /images/drrmo-eams/live-map.jpg
   caption: "The admin live map, showing the campus border and who is on duty and sharing their location."
@@ -29,7 +29,7 @@ An office of 30+ staff responsible for a campus of over 20,000 students.
 
 ## What I built
 
-A web app and installable PWA where the office plans events, assigns marshals and volunteers, and emails each assignment with a link straight to that duty. Staff start and end their shift in the app, file reports into fixed two-hour slots, and show up at their approximate position on a live campus map. The system reminds people before each shift and each report, flags overdue and missed reports, and pushes emergency reports to phones even when the app is closed. At the end of a month, anyone can open My accomplishments to see their events, duty hours and reports, print a one-page summary, or download an editable Word report in the office's format. Admins get the same view for the whole office and for each person. 27 tables, [50] of 53 planned stories done.
+A web app and installable PWA where the office plans events, assigns marshals and volunteers, and emails each assignment with a link straight to that duty. Staff start and end their shift in the app, file reports into fixed two-hour slots, and show up at their approximate position on a live campus map. The system reminds people before each shift and each report, flags overdue and missed reports, and pushes emergency reports to phones even when the app is closed. At the end of a month, anyone can open My accomplishments to see their events, duty hours and reports, print a one-page summary, or download an editable Word report in the office's format. Admins get the same view for the whole office and for each person. 27 tables, 53 of 55 planned stories done.
 
 <Phones figure="Fig. 2" caption="The marshal side on a phone: My duties, and Reports, where the emergency button and the due site report appear." shots={[{ src: "/images/drrmo-eams/mobile-duties.png", alt: "DRRMO EAMS on a phone, My duties screen for a marshal on duty: one site report due, and the University Foundation Week open house happening now" }, { src: "/images/drrmo-eams/mobile-reports.png", alt: "DRRMO EAMS on a phone, Reports screen with a red Report an emergency button and a site report due at 2:00 PM" }]} />
 
@@ -75,8 +75,8 @@ Stand up a staging server early instead of leaving deployment near the end, so t
 
 ## How AI fit in
 
-I used Claude Code for much of the implementation, but I set the structure first. Before any code, I wrote the project plan, the module boundaries, the database design and a backlog of 53 stories. Each Claude Code session got one module, one story, its own git worktree and branch, and a first message naming the docs to read and the only folders it could touch. If it needed anything outside those, it had to stop and ask me. Contracts between modules were merged first so parallel sessions couldn't drift apart, and no session was allowed to skip tests, write to another module's tables or push to main.
+I used Claude Code for much of the implementation, but I set the structure first. Before any code, I wrote the project plan, the module boundaries, the database design and a backlog of 44 stories. Each Claude Code session got one module, one story, its own git worktree and branch, and a first message naming the docs to read and the only folders it could touch. If it needed anything outside those, it had to stop and ask me. Contracts between modules were merged first so parallel sessions couldn't drift apart, and no session was allowed to skip tests, write to another module's tables or push to main.
 
 ## Status
 
-The system is live at [zppsudrrmo.tech](https://zppsudrrmo.tech). The field test is still open.
+The system is live at [zppsudrrmo.tech](https://zppsudrrmo.tech).

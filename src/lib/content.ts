@@ -1,5 +1,5 @@
 // Home page copy. Edit text here.
-export const now = 'Now: DRRMO EAMS is live. The field test is still open. Updated December 2026.';
+export const now = 'Now: DRRMO EAMS is live. Updated December 2026.';
 
 // The two facts under the first screen. The parts between *stars* are set bright.
 // The office line is the "Who it's for" section of the DRRMO EAMS case study.
@@ -52,10 +52,10 @@ export const smaller: Small[] = [
 ];
 
 export const howIWork =
-  "I plan before I code. For DRRMO EAMS I wrote the project plan, module boundaries, database design, security checklist and a 53-story backlog before the first feature. I keep PRs small, one story each, with tests and CI on every change. I use AI coding tools, mainly Claude Code, inside that structure: one session per module, scoped to its own folders, with rules it can't break. I write things down so someone else can pick the work up, which is also most of what remote work is.";
+  "I plan before I code. For DRRMO EAMS I wrote the project plan, module boundaries, database design, security checklist and a 44-story backlog before the first feature. I keep PRs small, one story each, with tests and CI on every change. I use AI coding tools, mainly Claude Code, inside that structure: one session per module, scoped to its own folders, with rules it can't break. I write things down so someone else can pick the work up, which is also most of what remote work is.";
 
 // The backlog, drawn under "How I work" as one bar per story.
-export const backlog = { stories: 53, text: 'stories in the DRRMO EAMS backlog, written before the first feature' };
+export const backlog = { stories: 44, text: 'stories in the DRRMO EAMS backlog, written before the first feature' };
 
 export const experience = [
   {

@@ -14,7 +14,7 @@ export function pillKind(href?: string): PillKind {
 const rank: Record<PillKind, number> = { live: 0, release: 1, code: 2, soon: 3 };
 export const byKind = <T extends { href?: string }>(links: T[]) => [...links].sort((a, b) => rank[pillKind(a.href)] - rank[pillKind(b.href)]);
 
-// Short labels for compact rows (home page). Case studies pass their own words instead.
+// Short labels for compact rows (home page). Case studies pass their own words instead, and so does a real site that is not a demo.
 export const shortLabel: Record<PillKind, string> = { live: 'Live demo', code: 'View on GitHub', release: 'Get the APK', soon: 'Demo coming soon' };
 
 function UpRight() {

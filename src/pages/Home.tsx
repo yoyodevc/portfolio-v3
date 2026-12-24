@@ -80,7 +80,7 @@ function Job({ w }: { w: Work }) {
         </dl>
         <p className="btns">
           <a className="btn primary" href={`/work/${w.id}`}><span>Read the case study</span> <Arrow /><span className="visually-hidden">: {w.title}</span></a>
-          {byKind(w.links ?? []).map((l) => <PillLink key={l.label} href={l.href} name={w.title} />)}
+          {byKind(w.links ?? []).map((l) => <PillLink key={l.label} href={l.href} name={w.title} label={l.label === 'Live site' ? l.label : undefined} />)}
         </p>
       </div>
     </li>
