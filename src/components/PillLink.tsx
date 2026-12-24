@@ -21,7 +21,7 @@ export const shortLabel: Record<PillKind, string> = { live: 'Live demo', code: '
 const own = ['Live site', 'Try the demo'];
 export const homeLabel = (label: string) => (own.includes(label) ? label : undefined);
 
-function UpRight() {
+export function UpRight() {
   return <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>;
 }
 function GitHubMark() {

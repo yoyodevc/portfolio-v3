@@ -3,7 +3,7 @@ import Arrow from '../components/Arrow.tsx';
 import Cloth from '../components/Cloth.tsx';
 import HowIWork from '../components/HowIWork.tsx';
 import { Clock } from '../components/Layout.tsx';
-import PillLink, { byKind, homeLabel } from '../components/PillLink.tsx';
+import PillLink, { byKind, homeLabel, UpRight } from '../components/PillLink.tsx';
 import Screenshot from '../components/Screenshot.tsx';
 import SeaView, { type SeaHandle } from '../components/SeaView.tsx';
 import SkyCard from '../components/SkyCard.tsx';
@@ -162,7 +162,7 @@ export default function Home() {
       <div className="page">
         <div className="ribbon" aria-hidden="true" />
         <div className="notes">
-          <p className="award"><strong>{award.title}</strong> <span>{award.text}</span></p>
+          <p className="award"><strong>{award.title}<span className="visually-hidden">, </span><a href={award.proof} target="_blank" rel="noreferrer">{award.event}<UpRight /><span className="visually-hidden"> (post by The Venom Publication on Facebook, opens in a new tab)</span></a></strong> <span className="for">{award.text}</span></p>
           <a className="now-card" href="/now">
             {nowParts
               ? <><b>{nowParts.label}</b> <span>{nowParts.text}</span> {nowParts.updated && <small>{nowParts.updated}</small>}</>

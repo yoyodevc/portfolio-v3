@@ -177,7 +177,10 @@ html:not(.js) .sky-card { display: none; }
 /* ---------- Sections ---------- */
 .notes { display: grid; gap: 1.5rem clamp(2rem, 5vw, 5rem); padding: clamp(2.75rem, 5vw, 5rem) var(--gutter) 0; }
 .award strong { display: block; font: 700 clamp(2.1rem, 4.2vw, 4.2rem)/0.98 var(--display); letter-spacing: -0.05em; }
-.award span { display: block; margin-top: 0.9rem; font-size: 1.12rem; line-height: 1.5; color: var(--ink-2); max-width: 36em; }
+.award a { display: block; width: fit-content; margin-top: 0.25em; padding-block: 0.15em; font-size: 0.58em; line-height: 1.15; letter-spacing: -0.035em; text-decoration-thickness: 0.09em; text-underline-offset: 0.18em; text-decoration-color: var(--sun); }
+.award a:hover { text-decoration-color: currentColor; }
+.award svg { display: inline; width: 0.7em; height: 0.7em; margin-left: 0.15em; }
+.award .for { display: block; margin-top: 0.9rem; font-size: 1.12rem; line-height: 1.5; color: var(--ink-2); max-width: 36em; }
 .now-card { position: relative; display: grid; gap: 0.25rem; align-content: center; padding: 1.4rem 4rem 1.45rem 1.6rem; border-radius: 1rem; background: var(--panel); text-decoration: none; line-height: 1.35; transition: background-color 200ms; }
 .now-card b { color: var(--ink-2); font-weight: 600; }
 .now-card span { font: 650 1.4rem/1.2 var(--display); letter-spacing: -0.02em; text-wrap: balance; }

@@ -5,7 +5,10 @@ export const now = 'Now: DRRMO EAMS is live. Updated December 2026.';
 // The office line is the "Who it's for" section of the DRRMO EAMS case study.
 export const office = { project: 'drrmo-eams', heading: "Who it's for", text: 'An office of *30+ staff* responsible for a campus of *over 20,000 students*.' };
 export const award = {
-  title: 'Best Capstone Award',
+  title: 'Best Capstone',
+  event: 'CCS Research Forum 2025',
+  // The Venom Publication's post that names the winner.
+  proof: 'https://www.facebook.com/thevenompub/posts/pfbid02UgBtJVaUUPAcGuJG2JBV4guKy8g5kCRXjG5u4LWjBNbQxzm6ezsg7ThkoqVPZuHpl',
   text: "for Hatchify, the capstone for my bachelor's degree: a real-time egg incubator monitoring and alert system (mobile app and IoT hardware), done with WMSU-WESMAARDEC.",
 };
 
@@ -85,6 +88,6 @@ export const education = [
     degree: 'BS Information Technology',
     where: 'Western Mindanao State University',
     when: '2021 to 2025',
-    text: 'Best Capstone Award for Hatchify.',
+    text: 'Best Capstone, CCS Research Forum 2025, for Hatchify.',
   },
 ];
